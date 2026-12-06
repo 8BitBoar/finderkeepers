@@ -70,6 +70,23 @@ label.f{display:block;font-size:12.5px;color:var(--muted);margin:6px 0 2px}
 .journal .e{padding:4px 0;border-bottom:1px solid rgba(176,141,87,.1);display:grid;grid-template-columns:118px 60px 1fr;gap:8px}
 .journal .t{color:var(--muted);font-size:12px}
 .journal .c{font-size:11px;color:var(--gold)}
+.sysbox{font-family:Consolas,"Courier New",monospace;font-size:14px;color:#8fd4c8;background:#0f1514;border:1px solid #2f6b62;border-radius:4px;padding:10px 14px;margin:14px auto 20px;max-width:640px;min-height:44px;text-align:left}
+.sysbox::before{content:"> ";color:var(--gold2)}
+.classes{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
+.cls{font:inherit;color:var(--muted);background:rgba(32,32,36,.9);border:1px solid var(--onyx3);border-radius:6px;padding:14px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;transition:transform .15s,border-color .15s}
+.cls svg{width:44px;height:44px;color:#77706a}
+.cls b{font-family:Georgia,serif;font-weight:normal;font-size:17px;color:var(--ivory)}
+.cls span{font-size:12px;line-height:1.35}
+.cls em{font-style:normal;font-size:10.5px;letter-spacing:.08em;color:var(--gold2)}
+.cls:hover{border-color:var(--line);transform:translateY(-2px)}
+.cls.glow{border-color:var(--gold);color:var(--ivory);animation:glow 2.2s ease-in-out infinite}
+.cls.glow svg{color:var(--gold2)}
+.cls.glow b{color:var(--gold2)}
+@keyframes glow{0%,100%{box-shadow:0 0 10px rgba(214,181,122,.35)}50%{box-shadow:0 0 26px rgba(214,181,122,.8),inset 0 0 12px rgba(214,181,122,.2)}}
+.cls.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.lvl{text-align:center}.lvl .big{font-family:Georgia,serif;font-size:40px;color:var(--gold2);line-height:1.1}
+.statcard .num{font-family:Georgia,serif;font-size:28px;color:var(--gold2)}
 .start{max-width:560px;margin:60px auto;text-align:center}
 .start svg.crest{width:110px;height:110px}
 .report .sec{margin:10px 0}
@@ -96,7 +113,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.1.0",MILESTONE=1;
+const APP="finderkeepers",VERSION="0.2.0",MILESTONE=2;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -231,7 +248,7 @@ function freshState(startDate){
     seed:Math.floor(Math.random()*2**31),rngN:0,
     startDate,date:startDate,time:wake,awakeSince:wake,open:false,
     shopCycleMinutes:set.clock.shopCycleMinutes,cyclesToday:0,
-    seb:{stats:{TECH:stat(),DEX:stat(),INT:stat(),COOL:stat()},intel:0,picks:{charges:set.picks.startMax,max:set.picks.startMax,refill:set.picks.startRefill},className:"Fixer"},
+    seb:{stats:{TECH:stat(),DEX:stat(),INT:stat(),COOL:stat()},intel:0,picks:{charges:set.picks.startMax,max:set.picks.startMax,refill:set.picks.startRefill},className:null},
     cards:{daywalker:{rank:1},"the-look":{rank:1}},
     packs:[],pity:{},
     locations:{"corner-pawnshop":{rank:1},"merchants-warehouse":{rank:1}},
@@ -260,7 +277,7 @@ function migrate(s){
 }
 
 /* ---------------- journal ---------------- */
-const CATS=["System","Clock","Shop","Stops","Heat","Train","Money","Cards","Guild","Story"];
+const CATS=["System","Seb","Clock","Shop","Stops","Heat","Train","Money","Cards","Guild","Story"];
 function log(text,cat="System",t){S.journal.push({d:S.date,t:t??S.time,cat,text})}
 
 /* ---------------- money ---------------- */
@@ -270,6 +287,121 @@ function money(acct,amt,label,kind){
   if(kind==="revenue")S.money.monthRevenue=r2(S.money.monthRevenue+amt);
   if(kind==="expense")S.money.monthExpense=r2(S.money.monthExpense-amt);
   log(`${amt>=0?"+":"−"}${cr(Math.abs(amt))} ${acct==="business"?"Business":"Personal"} Treasury — ${label}`,"Money");
+}
+
+/* ================================================================
+   SEB: class, stats, levels, growth tiers, Intel (Build Spec §8, milestone 2)
+   ================================================================ */
+const STATS=["TECH","DEX","INT","COOL"];
+const STAT_INFO={
+ TECH:{covers:"Lockpicking, picks, crates, carrying",every:"−1% strain build",every5:"+1 max pick charge",every10:"+1 pack row",pack:"Gear"},
+ DEX:{covers:"Heat, casing, slipping in and out",every:"−0.5% Heat gained",every5:"+1 Heat cooled per no-theft day",every10:"Casing takes 5 min less",pack:"Ghost"},
+ INT:{covers:"Intel, stop reveals, the guild",every:"+0.5% guild heist success",every5:"+1 Intel",every10:"+1 guild crew slot",pack:"Contract"},
+ COOL:{covers:"Shop, appraising, fencing, Golden Ticket",every:"+0.5% sale prices",every5:"+1 consignment slot",every10:"+1 Golden Ticket member cap",pack:"Ledger"}};
+/** Growth tiers per stat: Nascent 1–4 … Cosmic 160–319, then Beyond ranks that keep doubling. */
+function tierOf(lv){const T=[["Nascent",1],["Honed",5],["Beta",10],["Alpha",20],["Omega",40],["Divine",80],["Cosmic",160]];
+  if(lv<320){let t=T[0];for(const x of T)if(lv>=x[1])t=x;const i=T.indexOf(t);return {name:t[0],from:t[1],to:i<T.length-1?T[i+1][1]-1:319,idx:i}}
+  let from=320,n=1;while(lv>=from*2){from*=2;n++}return {name:`Beyond ${roman(n)}`,from,to:from*2-1,idx:6+n}}
+function roman(n){const v=[[10,"X"],[9,"IX"],[5,"V"],[4,"IV"],[1,"I"]];let s="";for(const [a,r] of v)while(n>=a){s+=r;n-=a}return s}
+const xpNeed=lv=>100*lv;
+const lvOf=k=>S.seb.stats[k].lv;
+const combinedLevel=()=>STATS.reduce((a,k)=>a+lvOf(k),0);
+/** What each stat's level gives right now (used by later milestones). */
+const SEB={
+  strainPct:()=>lvOf("TECH")*1,          // −% strain build
+  heatPct:()=>lvOf("DEX")*0.5,           // −% Heat gained
+  heistPct:()=>lvOf("INT")*0.5,          // +% heist success
+  pricePct:()=>lvOf("COOL")*0.5,         // +% sale prices
+  extraCharges:()=>Math.floor(lvOf("TECH")/5),
+  extraRows:()=>Math.floor(lvOf("TECH")/10),
+  extraCool:()=>Math.floor(lvOf("DEX")/5),
+  casingCut:()=>Math.floor(lvOf("DEX")/10)*5,
+  crewSlots:()=>1+Math.floor(lvOf("INT")/10),
+  consignSlots:()=>3+Math.floor(lvOf("COOL")/5),
+  memberCap:()=>10+Math.floor(lvOf("COOL")/10)};
+/** Keep the stored caps in step with her levels (cards add to these from milestone 3). */
+function recomputeDerived(){
+  const c=cfg();S.seb.picks.max=c.picks.startMax+SEB.extraCharges();S.seb.picks.refill=c.picks.startRefill;
+  S.seb.picks.charges=Math.min(S.seb.picks.charges,S.seb.picks.max);
+  S.pack.rows=4+SEB.extraRows();S.guild.slots=SEB.crewSlots();S.members.cap=SEB.memberCap();
+}
+function grantPack(type,source,opts={}){S.packs.push({type,source,date:S.date,...opts});log(`New ${type} Pack${opts.rareGuaranteed?" (Rare guaranteed)":""} — ${source}.`,"Cards")}
+/** Award XP to one stat. Returns the level-ups it caused. */
+function addXP(k,n,why){
+  if(!S||!STATS.includes(k)||!(n>0))return [];
+  const s=S.seb.stats[k];s.xp+=n;s.total=(s.total||0)+n;
+  log(`+${n} ${k} XP${why?` (${why})`:""}.`,"Seb");
+  const ups=[];
+  while(s.xp>=xpNeed(s.lv)){s.xp-=xpNeed(s.lv);const before=tierOf(s.lv);s.lv++;ups.push(levelUp(k,s.lv,before))}
+  if(ups.length){recomputeDerived();UI.levelUps=(UI.levelUps||[]).concat(ups);if(!UI.modal)UI.modal={type:"levelup"}}
+  return ups;
+}
+function levelUp(k,lv,beforeTier){
+  const I=STAT_INFO[k],got=[];
+  S.seb.intel++;got.push("+1 Intel");
+  if(lv%5===0){
+    if(k==="TECH")got.push("+1 max pick charge");
+    if(k==="DEX")got.push("+1 Heat cooled per no-theft day");
+    if(k==="INT"){S.seb.intel++;got.push("+1 Intel (INT milestone)")}
+    if(k==="COOL")got.push("+1 consignment slot");
+    grantPack("Perk",`${k} level ${lv}`);got.push("a Perk Pack");
+  }
+  if(lv%10===0){
+    if(k==="TECH")got.push("+1 pack row");
+    if(k==="DEX")got.push("casing takes 5 min less");
+    if(k==="INT")got.push("+1 guild crew slot");
+    if(k==="COOL")got.push("+1 Golden Ticket member cap");
+    grantPack(I.pack,`${k} level ${lv}`);got.push(`a ${I.pack} Pack`);
+  }
+  const t=tierOf(lv);
+  if(t.name!==beforeTier.name){
+    grantPack("Perk",`${k} reached ${t.name}`,{rareGuaranteed:true});grantPack("Bloodline",`${k} reached ${t.name}`);
+    got.push(`a Rare-guaranteed Perk Pack and a Bloodline Pack for reaching ${t.name}`);
+  }
+  log(`${k} reached level ${lv}${t.name!==beforeTier.name?` — new growth tier: ${t.name}`:""}. ${got.join(", ")}.`,"Seb");
+  return {k,lv,tier:t.name,newTier:t.name!==beforeTier.name,got};
+}
+
+/* ---------------- the class pick (first screen) ---------------- */
+const CLASSES=[
+ {id:"fighter",name:"Fighter",line:"Steel, stamina and a very direct approach to problems.",icon:'<path d="M32 8v34M24 40h16M32 42v12" stroke-width="4"/><path d="M28 8h8l-4-4z" fill="currentColor"/>'},
+ {id:"wizard",name:"Wizard",line:"Towers, spellbooks and a great deal of reading.",icon:'<path d="M20 54L44 10" stroke-width="4"/><circle cx="46" cy="9" r="5" fill="currentColor"/><path d="M12 20l3 3M10 30h4M18 12l2 4" stroke-width="2"/>'},
+ {id:"cleric",name:"Cleric",line:"Faith, healing and a patron who expects things.",icon:'<path d="M32 8v48M18 22h28" stroke-width="5"/>'},
+ {id:"ranger",name:"Ranger",line:"The wilds, a bow and long patient silences.",icon:'<path d="M20 8c20 10 20 38 0 48" stroke-width="4" fill="none"/><path d="M20 8v48M14 32h34M44 28l6 4-6 4" stroke-width="2.5"/>'},
+ {id:"bard",name:"Bard",line:"Songs, stories and a talent for being underestimated.",icon:'<path d="M22 16v28" stroke-width="4"/><path d="M22 16c10-6 20-4 24 2v26" stroke-width="4" fill="none"/><circle cx="18" cy="46" r="6" fill="currentColor"/><circle cx="42" cy="46" r="6" fill="currentColor"/>'},
+ {id:"rogue",name:"Rogue",line:"Shadows, daggers and a lot of climbing.",icon:'<path d="M16 48L44 12" stroke-width="5"/><path d="M14 40l10 10M44 12l6-6" stroke-width="3"/>'},
+ {id:"fixer",name:"Fixer",line:"Knows a guy. Is the guy. Moves what nobody else can, and takes a cut.",icon:'<circle cx="18" cy="32" r="9" fill="none" stroke-width="4"/><path d="M27 32h28M46 32v9M52 32v12" stroke-width="4"/>',fixer:true}];
+const SYS_PUSH=[
+ c=>`${c}. A respectable choice. Statistically.`,
+ c=>`${c}. Noted. Have you considered Fixer?`,
+ c=>`Your hand keeps drifting back to the glowing one. ${c} looks lonely over here.`,
+ c=>`${c} compatibility with your subconscious: 0.00%. Fixer: 100%.`,
+ c=>`Your subconscious has filed a formal objection to ${c}.`,
+ c=>`This is a courtesy screen. The choice was made the night you woke up.`,
+ c=>`FIXER. It was always going to be Fixer, cher.`];
+function classView(){
+  const h=UI.cls||{hovers:0,msg:"Awakening complete. Mutation registered: CONCEPT OF ROGUERY. Select your class.",shake:null};UI.cls=h;
+  return `<div style="max-width:980px;margin:30px auto;text-align:center">
+   <p class="tiny muted" style="letter-spacing:.2em">[ SYSTEM ] · DESROSIERS, SÉBASTIENNE · DESIGNATION: THE PHANTOM</p>
+   <h1 class="serif" style="font-size:30px">Choose your class</h1>
+   <div class="sysbox" id="sysMsg">${esc(h.msg)}</div>
+   <div class="classes">${CLASSES.map(c=>`<button class="cls ${c.fixer?"glow":""} ${h.shake===c.id?"shake":""}" data-act="cls" data-id="${c.id}" data-hover="${c.id}">
+     <svg viewBox="0 0 64 64" stroke="currentColor" stroke-linecap="round" fill="none" aria-hidden="true">${c.icon}</svg>
+     <b>${c.name}</b><span>${esc(c.line)}</span>${c.fixer?`<em>TECH · DEX · INT · COOL</em>`:""}</button>`).join("")}</div>
+   ${UI.clsReplay?`<p style="margin-top:18px"><button class="btn ghost small" data-act="clsBack">Back to the train</button></p>`:""}</div>`;
+}
+function classHover(id){
+  const h=UI.cls;if(!h)return;const c=CLASSES.find(x=>x.id===id);if(!c)return;
+  if(c.fixer){h.msg="FIXER: the one who knows where everything is, who wants it, and what it's worth. Stats: TECH, DEX, INT, COOL.";}
+  else{h.msg=`[ ${c.name.toUpperCase()} ] ${SYS_PUSH[Math.min(h.hovers,SYS_PUSH.length-1)](c.name)}`;h.hovers++}
+  const el=$("#sysMsg");if(el)el.textContent=h.msg;
+}
+function classPick(id){
+  const c=CLASSES.find(x=>x.id===id);
+  if(!c.fixer){UI.cls.msg=`Selection rejected by user subconscious. ${c.name} is not available. Fixer is available.`;UI.cls.shake=id;UI.cls.hovers++;render();setTimeout(()=>{if(UI.cls){UI.cls.shake=null}},450);return}
+  if(UI.clsReplay){UI.clsReplay=false;UI.cls=null;UI.tab="seb";render();toast("Fixer. As always.");return}
+  S.seb.className="Fixer";log("Her System offered the classic classes. Her subconscious picked Fixer before she finished reading. Class: FIXER. Stats: TECH, DEX, INT and COOL.","Seb");
+  UI.cls=null;commit();UI.tab="seb";lsSet(LS.tab,"seb");render();toast("Class confirmed: Fixer");
 }
 
 /* ---------------- train helpers ---------------- */
@@ -328,7 +460,7 @@ function endDay(){
     // 2. Heat
     {const L=[];for(const p of S.planes.filter(p=>p.discovered)){
         if(p.heat>=c.heat.burnedAt&&!p.burnedUntil){p.burnedUntil=addDays(next,c.heat.burnedDays);L.push(`${p.name} is Burned: the line is closed until ${fmtShort(p.burnedUntil)}.`)}
-        if(!S.theftToday[p.id]&&p.heat>0){const b=p.heat;p.heat=Math.max(0,p.heat-c.heat.coolPerDay);L.push(`${p.name}: no theft today, Heat ${b} → ${p.heat}.`)}
+        if(!S.theftToday[p.id]&&p.heat>0){const b=p.heat;const cool=c.heat.coolPerDay+SEB.extraCool();p.heat=Math.max(0,p.heat-cool);L.push(`${p.name}: no theft today, Heat ${b} → ${p.heat}${SEB.extraCool()?` (−${cool}, DEX)`:""}.`)}
         if(p.burnedUntil&&p.burnedUntil<=next){p.burnedUntil=null;L.push(`${p.name}'s line is open again.`)}}
       sec("Heat",L.length?L:[`No Heat to cool. ${planeName(S.location.planeId)} is ${heatBand(cur().heat)[0]} (${cur().heat}).`])}
     // 3. Guild
@@ -380,7 +512,9 @@ function monthClose(month){
 function snapshotMD(){
   const st=S.seb.stats,p=cur(),[band]=heatBand(p.heat);
   const L=[`# FinderKeepers — ${fmtDate(S.date)}, ${fmtTime(S.time)}`,"",
-  `**Seb** (Sébastienne Desrosiers), Fixer · TECH ${st.TECH.lv} · DEX ${st.DEX.lv} · INT ${st.INT.lv} · COOL ${st.COOL.lv} (combined ${st.TECH.lv+st.DEX.lv+st.INT.lv+st.COOL.lv})`,
+  `**Seb** (Sébastienne Desrosiers, The Phantom), ${S.seb.className||"no class yet"} · combined level ${combinedLevel()}`,
+  ...STATS.map(k=>`- ${k} ${st[k].lv} (${tierOf(st[k].lv).name}), ${st[k].xp}/${xpNeed(st[k].lv)} XP`),
+  `- Unopened packs: ${S.packs.length?S.packs.map(p=>p.type+(p.rareGuaranteed?" (Rare guaranteed)":"")).join(", "):"none"}`,
   `- Awake ${fmtDur(awakeMins())}${isLate()?" (late hours: actions take 1.5× as long)":""}; Le Comptoir ${S.open?"open":"closed"}`,
   `- Intel ${S.seb.intel} · picks ${S.seb.picks.charges}/${S.seb.picks.max} (+${S.seb.picks.refill} a night)`,
   `- Business Treasury ${cr(S.money.business)} · Personal Treasury ${cr(S.money.personal)} · Krakoa owed ${cr(S.money.krakoaOwed)}`,
@@ -447,9 +581,9 @@ const GH={
     if(rem.data?.meta?.app!==APP)throw new Error("save.json in that repo isn't a FinderKeepers save. Check the repo name.");
     lsSet(LS.sha,rem.sha);
     const remoteAt=rem.data.meta?.savedAt||0,localAt=S?.meta?.savedAt||0,dirty=lsGet(LS.dirty,false);
-    if(force||!S||(!dirty&&remoteAt>=localAt)){S=migrate(rem.data);saveLocal(false);lsSet(LS.dirty,false);lsSet(LS.synced,remoteAt);return "loaded"}
+    if(force||!S||(!dirty&&remoteAt>=localAt)){S=migrate(rem.data);recomputeDerived();saveLocal(false);lsSet(LS.dirty,false);lsSet(LS.synced,remoteAt);return "loaded"}
     if(dirty&&remoteAt>(lsGet(LS.synced,0))){
-      if(confirm("GitHub has a newer save than the last one this browser synced, and this browser also has unsynced changes.\n\nOK = load GitHub's save (this browser's changes are dropped)\nCancel = keep this browser's save (it will overwrite GitHub on next sync)")){S=migrate(rem.data);saveLocal(false);lsSet(LS.dirty,false);lsSet(LS.synced,remoteAt);return "loaded"}
+      if(confirm("GitHub has a newer save than the last one this browser synced, and this browser also has unsynced changes.\n\nOK = load GitHub's save (this browser's changes are dropped)\nCancel = keep this browser's save (it will overwrite GitHub on next sync)")){S=migrate(rem.data);recomputeDerived();saveLocal(false);lsSet(LS.dirty,false);lsSet(LS.synced,remoteAt);return "loaded"}
     }
     return "kept";
   },
@@ -497,14 +631,16 @@ function newGame(startDate){
 /* ================================================================
    RENDER
    ================================================================ */
-const TABS=[["map","Station map"],["stop","Stop"],["comptoir","Le Comptoir"],["stock","Stock"],["orders","Orders"],["guild","Guild"],["cards","Cards"],["train","Train"],["ledger","Ledger"],["settings","Settings"]];
+const TABS=[["map","Station map"],["seb","Seb"],["stop","Stop"],["comptoir","Le Comptoir"],["stock","Stock"],["orders","Orders"],["guild","Guild"],["cards","Cards"],["train","Train"],["ledger","Ledger"],["settings","Settings"]];
 function go(t){UI.tab=t;lsSet(LS.tab,t);render();scrollTo(0,0)}
-function render(){renderTop();$("#app").innerHTML=S?(VIEWS[UI.tab]||VIEWS.map)():(UI.tab==="settings"?VIEWS.settings():startView());renderModal();renderFoot()}
+const choosing=()=>S&&(!S.seb.className||UI.clsReplay);
+function render(){renderTop();$("#app").innerHTML=S?(choosing()?classView():(VIEWS[UI.tab]||VIEWS.map)()):(UI.tab==="settings"?VIEWS.settings():startView());renderModal();renderFoot()}
 function renderTop(){
   const dot=`<button id="syncDot" class="sync ${syncState}" title="${esc(syncMsg)}" aria-label="Sync status: ${esc(syncMsg)}"></button>`;
+  if(choosing()){$("#top").innerHTML=`<div class="row"><div class="brand">${CREST}<b>FinderKeepers</b>${dot}</div></div>`;return}
   if(!S){$("#top").innerHTML=`<div class="row"><div class="brand">${CREST}<b>FinderKeepers</b>${dot}</div>${UI.tab==="settings"?`<button class="btn small" data-act="toStart" style="margin-left:auto">← Back to start</button>`:""}</div>`;return}
   const st=S.seb.stats,p=cur(),[band,bc]=heatBand(p.heat),late=isLate();
-  const statChip=k=>{const s=st[k],need=100*s.lv;return `<span class="stat" title="${k} level ${s.lv}: ${s.xp} / ${need} XP"><b>${k} ${s.lv}</b><span class="bar"><i style="width:${Math.min(100,s.xp/need*100)}%"></i></span></span>`};
+  const statChip=k=>{const s=st[k],need=100*s.lv;return `<span class="stat" data-tab="seb" style="cursor:pointer" title="${k} level ${s.lv} (${tierOf(s.lv).name}): ${s.xp} / ${need} XP"><b>${k} ${s.lv}</b><span class="bar"><i style="width:${Math.min(100,s.xp/need*100)}%"></i></span></span>`};
   $("#top").innerHTML=`<div class="row">
     <div class="brand">${CREST}<b>FinderKeepers</b>${dot}</div>
     <span class="chip ${late?"late":""}" title="${late?"Past 12 hours awake: every action takes 1.5× as long":"Awake "+fmtDur(awakeMins())}"><b>${fmtShort(S.date)}</b> ${fmtTime(S.time)}${late?" · late":""}</span>
@@ -542,6 +678,31 @@ function startView(){
 }
 
 const VIEWS={
+ seb(){
+  const st=S.seb.stats;
+  const card=k=>{const s=st[k],t=tierOf(s.lv),I=STAT_INFO[k],need=xpNeed(s.lv),next5=Math.ceil((s.lv+1)/5)*5,next10=Math.ceil((s.lv+1)/10)*10;
+   const now={TECH:`strain builds ${SEB.strainPct()}% slower · +${SEB.extraCharges()} max pick charge${SEB.extraCharges()===1?"":"s"} · +${SEB.extraRows()} pack row${SEB.extraRows()===1?"":"s"}`,
+     DEX:`${SEB.heatPct()}% less Heat gained · +${SEB.extraCool()} Heat cooled per no-theft day · casing ${SEB.casingCut()} min faster`,
+     INT:`+${SEB.heistPct()}% guild heist success · ${plural(SEB.crewSlots(),"crew slot")}`,
+     COOL:`+${SEB.pricePct()}% sale prices · ${plural(SEB.consignSlots(),"consignment slot")} · Golden Ticket cap ${SEB.memberCap()}`}[k];
+   return `<div class="panel statcard"><h3>${k} <span class="meta">${esc(I.covers)}</span></h3>
+    <div class="row"><span class="num">${s.lv}</span><span class="tag">${t.name} ${t.from}–${t.to}</span><span class="small muted" style="margin-left:auto">${s.xp} / ${need} XP</span></div>
+    <div class="bar big"><i style="width:${Math.min(100,s.xp/need*100)}%"></i></div>
+    <p class="small" style="margin:8px 0 4px"><b>Now:</b> ${now}</p>
+    <table class="small"><tr><td class="muted">Every level</td><td>${I.every}, +1 Intel</td></tr><tr><td class="muted">Every 5</td><td>${I.every5}, a Perk Pack <span class="muted">(next at ${next5})</span></td></tr>
+    <tr><td class="muted">Every 10</td><td>${I.every10}, a ${I.pack} Pack <span class="muted">(next at ${next10})</span></td></tr><tr><td class="muted">New tier</td><td>a Rare-guaranteed Perk Pack and a Bloodline Pack <span class="muted">(next at ${t.to+1})</span></td></tr></table>
+    <p class="tiny muted">Lifetime ${(s.total||0).toLocaleString()} XP. Next five levels need ${[0,1,2,3,4].map(i=>xpNeed(s.lv+i)).join(" / ")} XP.</p></div>`};
+  const packs={};for(const p of S.packs){const k=p.type+(p.rareGuaranteed?" (Rare guaranteed)":"");packs[k]=(packs[k]||0)+1}
+  return `<div class="grid g2" style="margin-top:14px">
+   <div class="panel"><h3>Sébastienne “Seb” Desrosiers <span class="meta">The Phantom</span></h3>
+    <dl class="kv"><dt>Class</dt><dd><b>${esc(S.seb.className)}</b> <span class="tiny muted">(her System's choice; her subconscious's, really)</span></dd><dt>Concept</dt><dd>Roguery</dd>
+     <dt>Combined Level</dt><dd><b>${combinedLevel()}</b></dd><dt>Intel</dt><dd><b>${S.seb.intel}</b> <span class="tiny muted">+1 every level up; spent on reveals and card rank-ups</span></dd></dl>
+    <p class="tiny muted" style="margin-top:8px">Stats level on their own from what she does; there are no points to assign. XP to the next level = 100 × the current level.</p></div>
+   <div class="panel"><h3>Unopened packs <span class="meta">${S.packs.length}</span></h3>
+    ${S.packs.length?`<ul class="small">${Object.entries(packs).map(([k,n])=>`<li>${n} × ${esc(k)}</li>`).join("")}</ul>`:`<p class="empty">None yet. A Perk Pack every 5 levels in any stat; that stat's pack every 10.</p>`}
+    ${soon(3,"opening packs, pity and card ranks.")}</div>
+   ${STATS.map(card).join("")}</div>`;
+ },
  map(){
   const p=cur(),cat=PCAT.byId[p.id]||{},[band,bc]=heatBand(p.heat),c=cfg();
   const disc=S.planes.filter(x=>x.discovered);
@@ -649,6 +810,12 @@ const VIEWS={
    ${S?`<div class="panel"><h3>Story controls</h3>
     <label class="f" for="sceneHrs">Scene: move the clock by hand (no late-hours penalty)</label>
     <div class="row"><input id="sceneHrs" type="number" min="0.25" max="24" step="0.25" value="1" style="width:90px"> hrs <input id="sceneNote" placeholder="What happened (optional)" style="flex:1;min-width:140px"><button class="btn small" data-act="scene">Move clock</button></div>
+    <label class="f" style="margin-top:10px">Award XP (story moments, until her activities pay XP on their own)</label>
+    <div class="row"><select id="xpStat">${STATS.map(k=>`<option>${k}</option>`).join("")}</select><input id="xpAmt" type="number" min="1" value="50" style="width:80px"><input id="xpWhy" placeholder="Why (optional)" style="flex:1;min-width:120px"><button class="btn small" data-act="awardXp">Award</button></div>
+    <label class="f" style="margin-top:10px">Adjust Intel</label>
+    <div class="row"><input id="intelAmt" type="number" value="1" style="width:80px"><input id="intelWhy" placeholder="Why (optional)" style="flex:1;min-width:120px"><button class="btn small" data-act="intel">Adjust</button></div>
+    <label class="f" style="margin-top:10px">The awakening</label>
+    <button class="btn small ghost" data-act="clsReplay">See the class pick again</button>
     <label class="f" style="margin-top:10px">Jeff</label>
     <button class="btn small ${S.jeffAboard?"on":"ghost"}" data-act="jeff">${S.jeffAboard?"Jeff is aboard — send him home to Krakoa":"Bring Jeff aboard"}</button>
     <p class="tiny muted">Aboard, he halves appraisal time and earns ${cr(cfg().money.jeffWage)} on days he works the counter (appraisals arrive in milestone 6).</p></div>
@@ -665,6 +832,11 @@ function renderModal(){
   if(m.type==="report"){const r=S.dayReports[m.date];h=`<button class="btn ghost small x" data-act="close">Close</button><h2>Overnight — ${fmtDate(m.date)}</h2>
     <p class="small muted">Slept at ${fmtTime(r.time)} · ${plural(r.cycles,"Shop Cycle")} that day. Woke ${fmtDate(addDays(m.date,1))}.</p>
     <div class="report">${r.sections.map(s=>`<div class="sec"><h4 class="serif">${esc(s.title)}</h4><ul>${s.lines.map(l=>`<li>${esc(l)}</li>`).join("")}</ul></div>`).join("")}</div>`}
+  if(m.type==="levelup"){const ups=UI.levelUps||[];const u=ups[0];if(!u){UI.modal=null;el.innerHTML="";return}
+    h=`<div class="lvl"><p class="tiny muted" style="letter-spacing:.2em">[ SYSTEM ] LEVEL UP${ups.length>1?` · 1 of ${ups.length}`:""}</p><div class="big">${u.k} ${u.lv}</div>
+    ${u.newTier?`<p><span class="tag ok">New growth tier: ${esc(u.tier)}</span></p>`:`<p class="small muted">${esc(u.tier)}</p>`}
+    <ul class="small" style="text-align:left;display:inline-block">${u.got.map(g=>`<li>${esc(g)}</li>`).join("")}</ul>
+    <p><button class="btn" data-act="lvlNext">${ups.length>1?"Next":"Nice"}</button></p></div>`}
   if(m.type==="md"){h=`<button class="btn ghost small x" data-act="close">Close</button><h2>${esc(m.title)}</h2><textarea id="mdText" readonly>${esc(m.text)}</textarea>
     <div class="row" style="margin-top:8px"><button class="btn" data-act="copyMd">Copy</button><button class="btn ghost" data-act="dlMd">Download .md</button></div>`}
   if(m.type==="credits"){h=`<button class="btn ghost small x" data-act="close">Close</button><h2>Credits &amp; licenses</h2>
@@ -679,7 +851,7 @@ function renderModal(){
 document.addEventListener("click",async ev=>{
   const tab=ev.target.closest("[data-tab]");if(tab){go(tab.dataset.tab);return}
   if(ev.target.closest("#syncDot")){go("settings");return}
-  if(ev.target.matches(".modal-bg")){UI.modal=null;render();return}
+  if(ev.target.matches(".modal-bg")){if(UI.modal?.type==="levelup")UI.levelUps=[];UI.modal=null;render();return}
   const a=ev.target.closest("[data-act]");if(!a)return;
   if(a.tagName==="A")ev.preventDefault();
   switch(a.dataset.act){
@@ -688,7 +860,7 @@ document.addEventListener("click",async ev=>{
     case "open":toggleOpen();break;
     case "endDay":if(confirm(`End ${fmtDate(S.date)} at ${fmtTime(S.time)}? She sleeps and wakes at ${fmtTime(cfg().clock.wakeTime)}.`))endDay();break;
     case "wait":wait(+a.dataset.m);commit();render();break;
-    case "close":case "bgClose":UI.modal=null;render();break;
+    case "close":case "bgClose":if(UI.modal?.type==="levelup")UI.levelUps=[];UI.modal=null;render();break;
     case "report":UI.modal={type:"report",date:$("#exDay")?.value||UI.exportDay};render();break;
     case "exportDay":{const d=$("#exDay").value;UI.exportDay=d;UI.modal={type:"md",title:`Export — ${fmtDate(d)}`,text:exportDayMD(d),file:`finderkeepers-${d}.md`};render();break}
     case "snapshot":UI.modal={type:"md",title:"Snapshot",text:snapshotMD(),file:`finderkeepers-snapshot-${S.date}.md`};render();break;
@@ -696,6 +868,12 @@ document.addEventListener("click",async ev=>{
     case "dlMd":download(UI.modal.file,UI.modal.text,"text/markdown");break;
     case "credits":UI.modal={type:"credits"};render();break;
     case "scene":{const h=parseFloat($("#sceneHrs").value);if(!(h>0)||h>24){toast("Enter hours between 0 and 24");return}scene(h,$("#sceneNote").value.trim());commit();render();toast(`Clock: ${fmtTime(S.time)}`);break}
+    case "cls":classPick(a.dataset.id);break;
+    case "clsReplay":UI.clsReplay=true;UI.cls=null;render();scrollTo(0,0);break;
+    case "clsBack":UI.clsReplay=false;UI.cls=null;render();break;
+    case "lvlNext":UI.levelUps.shift();UI.modal=UI.levelUps.length?{type:"levelup"}:null;render();break;
+    case "awardXp":{const k=$("#xpStat").value,n=Math.round(+$("#xpAmt").value);if(!(n>0)){toast("Enter a positive amount");return}addXP(k,n,$("#xpWhy").value.trim()||"story");commit();render();break}
+    case "intel":{const n=Math.round(+$("#intelAmt").value);if(!n){toast("Enter a non-zero amount");return}const b=S.seb.intel;S.seb.intel=Math.max(0,b+n);log(`Intel ${b} → ${S.seb.intel}${$("#intelWhy").value.trim()?` (${$("#intelWhy").value.trim()})`:""}.`,"Story");commit();render();break}
     case "jeff":S.jeffAboard=!S.jeffAboard;log(S.jeffAboard?"Jeff came aboard and took his post at the counter as Junior Appraiser.":"Jeff went home to Krakoa.","Story");commit();render();break;
     case "resetTun":if(!confirm("Reset every tunable to its default?"))return;S.settings=clone(DEFAULT_SETTINGS);log("Reset all tunables to their defaults.","System");commit();render();break;
     case "export":download(`finderkeepers-save-${S.date}.json`,JSON.stringify(S,null,1));break;
@@ -708,6 +886,8 @@ document.addEventListener("click",async ev=>{
     case "ghForget":{const c=GH.cfg()||{};delete c.token;lsSet(LS.gh,c);syncState="off";syncMsg="Not connected to GitHub";render();break}
   }
 });
+document.addEventListener("mouseover",ev=>{const h=ev.target.closest?.("[data-hover]");if(h&&UI.cls&&h.dataset.hover!==UI.cls.last){UI.cls.last=h.dataset.hover;classHover(h.dataset.hover)}});
+document.addEventListener("focusin",ev=>{const h=ev.target.closest?.("[data-hover]");if(h&&UI.cls&&h.dataset.hover!==UI.cls.last){UI.cls.last=h.dataset.hover;classHover(h.dataset.hover)}});
 document.addEventListener("change",ev=>{
   if(ev.target.id==="jMonth"){UI.jMonth=ev.target.value;setTimeout(render,0);return}
   if(ev.target.id==="exDay"){UI.exportDay=ev.target.value;setTimeout(render,0);return}
@@ -720,7 +900,7 @@ $("#importFile").addEventListener("change",async ev=>{
   try{const data=JSON.parse(await f.text());
     if(!data||data.meta?.app!==APP||!data.seb||!data.date)throw new Error("That file isn't a FinderKeepers save.");
     if(S&&!confirm(`Replace this browser's save (${fmtDate(S.date)}) with the file's (${fmtDate(data.date)})?`))return;
-    S=migrate(data);commit("import");toast("Save imported");go("map");
+    S=migrate(data);recomputeDerived();commit("import");toast("Save imported");go("map");
   }catch(e){toast(e.message,4000)}
 });
 async function ghConnect(){
@@ -745,7 +925,7 @@ async function ghConnect(){
 (async function boot(){
   const db=lsGet(LS.db,null);setPlanes(db&&db.planes?db.planes:DEFAULT_PLANES);
   const local=lsGet(LS.save,null);
-  if(local&&local.meta?.app===APP){S=migrate(local);UI.tab=lsGet(LS.tab,"map")||"map";if(!VIEWS[UI.tab])UI.tab="map"}
+  if(local&&local.meta?.app===APP){S=migrate(local);recomputeDerived();UI.tab=lsGet(LS.tab,"map")||"map";if(!VIEWS[UI.tab])UI.tab="map"}
   render();
   if(GH.ready()){
     syncState="busy";syncMsg="Syncing…";renderStatus();
