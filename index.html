@@ -134,7 +134,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.3.0",MILESTONE=3;
+const APP="finderkeepers",VERSION="0.4.0",MILESTONE=4;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -287,6 +287,8 @@ const DEFAULT_SETTINGS={
  picks:{startMax:5,startRefill:2},
  money:{manaPrice:0.05,autoBuy:true,autoBuyBelow:200,upkeepBase:5,upkeepPerCar:2,krakoaPct:5,investorPct:15,jeffWage:10},
  storage:{vault:50,hold:30,cachette:4,strongroom:50},
+ travel:{hopMana:200,hopMinutes:120,moveMana:50},
+ permits:{autoRenew:false},
  packs:{size:3,pity:10,odds:{C:60,U:30,R:9,M:1},overflow:{C:1,U:2,R:5,M:10},tierBloodline:true}};
 const SETTING_INFO={
  "clock.wakeTime":["Wake time after End Day (minutes after midnight; 480 = 8:00 AM)","[default]"],
@@ -306,6 +308,9 @@ const SETTING_INFO={
  "money.krakoaPct":["Krakoa's share of sales (%)",""],
  "money.investorPct":["Investor pool share of monthly profit (%)",""],
  "money.jeffWage":["Jeff's pay per working day (Cr)",""],
+ "travel.hopMana":["Mana per plane hop",""],
+ "travel.hopMinutes":["Minutes per plane hop",""],
+ "permits.autoRenew":["Renew permits automatically when they expire","[default]"],
  "storage.vault":["Vault Car copies","[default]"],
  "storage.hold":["The Hold copies","[default]"],
  "storage.cachette":["La Cachette spots",""],
@@ -525,6 +530,93 @@ const holdCap=()=>hasCar("hold")?cfg().storage.hold:0;
 const placeCount=pl=>Object.values(S.copies).filter(c=>c.place===pl).length;
 
 /* ================================================================
+   MONEY AND TRAIN (Build Spec §9, milestone 4)
+   ================================================================ */
+/** A sale: revenue to the Business Treasury, Krakoa's 5% accrues, COOL XP 1 per 100 Cr. Orders use this from milestone 6. */
+function recordSale(amount,label,planeId){
+  amount=r2(amount);if(!(amount>0))return;
+  money("business",amount,label,"revenue");
+  const k=r2(amount*cfg().money.krakoaPct/100);S.money.krakoaOwed=r2(S.money.krakoaOwed+k);
+  S.salesCarry=(S.salesCarry||0)+amount;const xp=Math.floor(S.salesCarry/100);if(xp>0){S.salesCarry-=xp*100;addXP("COOL",xp,"sales")}
+  if(planeId){const p=S.planes.find(x=>x.id===planeId);if(p)p.salesTotal=r2((p.salesTotal||0)+amount)}
+}
+function ownerContribution(n){
+  n=r2(n);if(!(n>0)){toast("Enter an amount");return false}
+  if(S.money.personal<n){toast(`Her Personal Treasury has ${cr(S.money.personal)}.`);return false}
+  S.money.personal=r2(S.money.personal-n);S.money.business=r2(S.money.business+n);
+  log(`Owner contribution: ${cr(n)} from her Personal Treasury into the business (not revenue).`,"Money");return true;
+}
+/* ---------------- cars ---------------- */
+function canCommission(id){
+  const d=CARBY[id];if(!d)return "Unknown car";
+  if(S.train.building)return `${CARBY[S.train.building.carId].name} is already being built (one at a time)`;
+  if(!d.repeat&&S.train.cars.some(c=>c.carId===id))return "Already built";
+  if(S.money.business<d.cost)return `Needs ${cr(d.cost)} in the Business Treasury`;
+  return null;
+}
+function commission(id){
+  const d=CARBY[id],why=canCommission(id);if(why){toast(why);return}
+  if(!confirm(`Commission ${d.name} for ${cr(d.cost)}? It takes ${plural(d.days,"day")} to build.`))return;
+  money("business",-d.cost,`Commissioned ${d.name}`,"expense");
+  S.train.building={carId:id,started:S.date,done:addDays(S.date,d.days)};
+  log(`Commissioned ${d.name}: ready ${fmtShort(S.train.building.done)}. ${d.turnsOn}.`,"Train");commit();render();
+}
+/* ---------------- mana ---------------- */
+function buyMana(q){
+  const t=S.train;q=Math.min(q,t.manaCap-t.mana);if(q<=0){toast("The tender is full");return}
+  const cost=r2(q*cfg().money.manaPrice);if(S.money.business<cost){toast(`Needs ${cr(cost)}`);return}
+  t.mana+=q;money("business",-cost,`${q.toLocaleString()} mana`,"expense");commit();render();
+}
+/* ---------------- familiars ---------------- */
+const roostCost=()=>50*((S.familiars.expansions||0)+1);
+function buyBat(){if(S.familiars.bats>=S.familiars.roost){toast("The roost is full. Expand it (Belfry Car).");return}if(S.money.business<100){toast("Needs 100 Cr");return}
+  money("business",-100,"A new bat for Les Chauves","expense");S.familiars.bats++;log(`Her Concept manifested a new bat. Les Chauves: ${S.familiars.bats} plus Éclair.`,"Train");commit();render()}
+function expandRoost(){if(!hasCar("belfry")){toast("Roost expansions need the Belfry Car");return}const c=roostCost();if(S.money.business<c){toast(`Needs ${cr(c)}`);return}
+  money("business",-c,"Roost expansion (+3)","expense");S.familiars.roost+=3;S.familiars.expansions=(S.familiars.expansions||0)+1;log(`Expanded the roost: room for ${S.familiars.roost}.`,"Train");commit();render()}
+/* ---------------- planes, permits, travel ---------------- */
+const permitTier=id=>PCAT.byId[id]?.permitTier||"established";
+const permitCost=id=>PERMIT_COST[permitTier(id)]??250;
+function buyPermit(id,free){
+  const p=S.planes.find(x=>x.id===id);if(!p)return;const tier=permitTier(id),cost=free?0:permitCost(id);
+  if(p.permit&&p.permit.tier==="home")return;
+  if(p.permit&&!free){toast("She already holds a permit there; renew it instead");return}
+  if(!free&&S.money.business<cost){toast(`Needs ${cr(cost)}`);return}
+  if(!free&&!confirm(`Buy a ${tier} selling permit for ${p.name}: ${cr(cost)}, valid one year?`))return;
+  if(cost)money("business",-cost,`Selling permit, ${p.name}`,"expense");
+  p.permit={tier,cost:permitCost(id),bought:S.date,expires:addDays(S.date,365)};
+  log(`${free?"Granted":"Bought"} a selling permit for ${p.name} (${tier}), valid until ${fmtShort(p.permit.expires)}. Buyers there can order now.`,"Money");commit();render();
+}
+function renewPermit(id,silent){
+  const p=S.planes.find(x=>x.id===id);if(!p?.permit||p.permit.tier==="home")return false;
+  const cost=r2(p.permit.cost*0.2);if(S.money.business<cost){if(!silent)toast(`Needs ${cr(cost)}`);return false}
+  if(!silent&&!confirm(`Renew ${p.name}'s permit for ${cr(cost)} (20% of the original)? It runs a year past its current expiry.`))return false;
+  if(cost)money("business",-cost,`Permit renewal, ${p.name}`,"expense");
+  p.permit.expires=addDays(p.permit.expires,365);log(`Renewed ${p.name}'s permit until ${fmtShort(p.permit.expires)}.`,"Money");if(!silent){commit();render()}return true;
+}
+/** Hop to another plane: 2 h and 200 mana, passive (she keeps working while the train travels). */
+function canHop(id){
+  if(S.location.travel)return "The train is already under way";
+  if(!hasCar("locomotive"))return "No locomotive";
+  if(id===S.location.planeId)return "She's already here";
+  const p=S.planes.find(x=>x.id===id);if(!p)return "Unknown plane";
+  if(isBurned(p))return `${p.name}'s line is closed until ${fmtShort(p.burnedUntil)}`;
+  if(S.train.mana<cfg().travel.hopMana)return `Needs ${cfg().travel.hopMana} mana (the tender has ${S.train.mana})`;
+  return null;
+}
+function hop(id){
+  const why=canHop(id);if(why){toast(why);return}
+  const p=S.planes.find(x=>x.id===id),c=cfg().travel;
+  S.train.mana-=c.hopMana;S.location.travel={to:id,from:S.location.planeId,left:c.hopMinutes,departed:S.time};S.location.stopId=null;
+  log(`L'Express Fantôme left ${planeName(S.location.planeId)} for ${p.name}${p.discovered?"":" (uncharted)"}: ${fmtDur(c.hopMinutes)}, ${c.hopMana} mana. Éclair has the controls.`,"Train");commit();render();
+}
+function arrive(t){
+  const tr=S.location.travel;if(!tr)return;const p=S.planes.find(x=>x.id===tr.to);
+  S.location.planeId=tr.to;S.location.travel=null;S.location.stopId=null;
+  const first=!p.discovered;p.discovered=true;if(first)p.charted=S.date;
+  log(`Arrived on ${p.name}.${first?" A new line on the map: the train lays its rails here for the first time.":""}${p.permit?"":" She has no selling permit here yet."}`,"Train",t);
+}
+
+/* ================================================================
    CLOCK (Build Spec §4) — moves only when she acts or waits
    ================================================================ */
 const awakeMins=()=>S.time-S.awakeSince;
@@ -532,8 +624,10 @@ const isLate=()=>awakeMins()>=cfg().clock.lateHours*60;
 /** Moves the clock, running every Shop Cycle it crosses at its own timestamp. */
 function advance(minutes){
   const target=S.time+Math.max(0,Math.round(minutes));const cyc=S.shopCycleMinutes||cfg().clock.shopCycleMinutes;
+  const tr=S.location.travel,arriveAt=tr?S.time+tr.left:Infinity,start=S.time;
   let next=Math.floor(S.time/cyc)*cyc+cyc;
-  while(next<=target){S.time=next;if(S.open&&hasCar("comptoir"))shopCycle(next);next+=cyc}
+  while(next<=target){if(arriveAt<=next&&S.location.travel){S.time=arriveAt;arrive(arriveAt)}S.time=next;if(S.open&&hasCar("comptoir"))shopCycle(next);next+=cyc}
+  if(S.location.travel){if(arriveAt<=target){S.time=arriveAt;arrive(arriveAt)}else S.location.travel.left-=target-start}
   S.time=target;
 }
 /** One Shop Cycle. Sellers and buyers arrive here in milestone 6. */
@@ -580,6 +674,14 @@ function endDay(){
       sec("Mana",L)}
     // 11. Pay
     if(S.jeffWorkedToday){money("business",-c.money.jeffWage,"Jeff, Junior Appraiser","expense");sec("Pay",[`Jeff earned ${cr(c.money.jeffWage)} at the counter.`])}
+    // Travel: the hop finishes while she sleeps
+    if(S.location.travel){const to=S.location.travel.to;arrive(S.time+S.location.travel.left);sec("Travel",[`The train arrived on ${planeName(to)} overnight.`])}
+    // Permits past their year expire unless renewed
+    {const L=[];for(const p of S.planes){if(!p.permit||!p.permit.expires||p.permit.expires>next)continue;
+       if(c.permits.autoRenew&&renewPermit(p.id,true))L.push(`${p.name}'s permit renewed automatically until ${fmtShort(p.permit.expires)}.`);
+       else{p.permit=null;L.push(`${p.name}'s selling permit expired. Buyers there stop ordering until she buys a new one.`);log(`${p.name}'s selling permit expired.`,"Money")}}
+     const soonL=S.planes.filter(p=>p.permit?.expires&&p.permit.expires>next&&daysBetween(next,p.permit.expires)<=30).map(p=>`${p.name}'s permit expires ${fmtShort(p.permit.expires)} (renew for ${cr(p.permit.cost*0.2)}).`);
+     sec("Permits",[...L,...soonL])}
     // 12. Month close
     if(monthOf(next)!==monthOf(day))sec("Month close",monthClose(monthOf(day)));
     // 13. Wrap-up
@@ -598,8 +700,7 @@ function monthClose(month){
   if(S.members.count>0){const d=S.members.count*50;money("business",d,`Golden Ticket dues, ${plural(S.members.count,"member")}`,"revenue");L.push(`Golden Ticket dues: ${cr(d)}.`)}
   // 2. Krakoa's 5%
   if(S.money.krakoaOwed>0){const k=S.money.krakoaOwed;money("business",-k,"Krakoa's 5% of sales","expense");S.money.krakoaOwed=0;L.push(`Paid Krakoa ${cr(k)}.`)}
-  // 3. Permits
-  for(const p of S.planes)if(p.permit&&p.permit.expires&&p.permit.expires<=addDays(month+"-01",31)&&monthOf(p.permit.expires)===month){L.push(`${p.name}'s permit expires ${fmtShort(p.permit.expires)} (renewal arrives in milestone 4).`)}
+  // 3. Permits expire on their date at End Day (see the Permits section of the report)
   // 4. Profit and investors
   const rev=S.money.monthRevenue,exp=S.money.monthExpense,profit=r2(rev-exp);let inv=0;
   if(profit>0){for(const iv of S.investors){const room=Math.max(0,iv.cap-iv.paid);if(!room)continue;const share=r2(Math.min(room,profit*c.money.investorPct/100*(iv.certificates/S.investors.reduce((a,x)=>a+x.certificates,0))));if(share>0){money("business",-share,`Investor pool: ${iv.name}`,"transfer");iv.paid=r2(iv.paid+share);inv+=share;if(iv.paid>=iv.cap)L.push(`${iv.name}'s certificates reached their cap and expire.`)}}}
@@ -625,6 +726,7 @@ function snapshotMD(){
   `- This month: revenue ${cr(S.money.monthRevenue)}, expenses ${cr(S.money.monthExpense)}`,
   `- Investors: ${S.investors.map(i=>`${i.name} paid ${cr(i.paid)} of ${cr(i.cap)}`).join("; ")}`,"",
   `## L'Express Fantôme`,`- On ${p.name}: Heat ${p.heat} (${band})${isBurned(p)?`, Burned until ${fmtShort(p.burnedUntil)}`:""}`,
+  ...(S.location.travel?[`- Under way to ${planeName(S.location.travel.to)}, ${fmtDur(S.location.travel.left)} left`]:[]),
   `- Cars: ${S.train.cars.filter(c=>c.built===true).map(c=>CARBY[c.carId]?.name||c.carId).join(", ")}${S.train.building?`; building ${CARBY[S.train.building.carId].name} (done ${fmtShort(S.train.building.done)})`:""}`,
   `- Mana ${S.train.mana.toLocaleString()} / ${S.train.manaCap.toLocaleString()} · Les Chauves: ${S.familiars.bats} bats + Éclair (roost ${S.familiars.roost})`,
   `- La Cachette ${placeCount("cachette")}/${cachetteSlots()} · Hold ${placeCount("hold")}/${holdCap()} · Vault ${placeCount("vault")}/${vaultCap()}`,"",
@@ -752,6 +854,7 @@ function renderTop(){
     <span class="chip ${late?"late":""}" title="${late?"Past 12 hours awake: every action takes 1.5× as long":"Awake "+fmtDur(awakeMins())}"><b>${fmtShort(S.date)}</b> ${fmtTime(S.time)}${late?" · late":""}</span>
     <button class="btn small ${S.open?"on":"ghost"}" data-act="open" title="Le Comptoir">${S.open?"Open":"Closed"}</button>
     <button class="btn small" data-act="endDay">End Day</button>
+    ${S.location.travel?`<span class="chip" title="Under way">→ <b>${esc(planeName(S.location.travel.to))}</b> ${fmtDur(S.location.travel.left)}</span>`:""}
     <span class="chip" title="${esc(p.name)} Heat">Heat <b>${p.heat}</b> <span class="tag ${isBurned(p)?"bad":bc}">${isBurned(p)?"Burned":band}</span></span>
     <span style="flex:1"></span>
     ${["TECH","DEX","INT","COOL"].map(statChip).join("")}
@@ -819,6 +922,8 @@ const VIEWS={
     <div class="bar big heat"><i style="width:${p.heat}%"></i></div>
     <p class="tiny muted">Cool 0–24 · Warm 25–49 (locks tougher) · Hot 50–74 (extra locks) · Burned 75+ (line closes ${c.heat.burnedDays} days). A no-theft day cools ${c.heat.coolPerDay}.</p>
     <div class="rail"></div>
+    ${S.location.travel?`<p class="small"><span class="tag warn">Under way</span> to <b>${esc(planeName(S.location.travel.to))}</b>, arriving ${fmtTime(S.time+S.location.travel.left)} (${fmtDur(S.location.travel.left)}). She keeps working while the train travels.</p>
+      <button class="btn small ghost" data-act="waitArrive">Wait until arrival</button>`:""}
     <h4 class="serif" style="margin-top:10px">The line</h4>
     ${soon(5,"each plane rolls 1–3 stops from her Locations, shown here as “?” until revealed.")}
    </div>
@@ -830,8 +935,12 @@ const VIEWS={
     <p class="tiny muted">The clock moves only when she acts or waits. While the shop is open, every ${S.shopCycleMinutes}-minute Shop Cycle the clock crosses runs (sellers and buyers in milestone 6).</p>
    </div>
    <div class="panel"><h3>Planes <span class="meta">${disc.length} found of ${S.planes.length}</span></h3>
-    <table><tr><th>Plane</th><th>Heat</th><th>Permit</th></tr>${disc.map(x=>`<tr><td>${esc(x.name)}${x.id===p.id?' <span class="tag">here</span>':""}</td><td>${x.heat} <span class="tag ${heatBand(x.heat)[1]}">${heatBand(x.heat)[0]}</span></td><td>${x.permit?esc(x.permit.tier):"—"}${nothingPersonalReady()&&x.heat>0?` <button class="btn small ghost" data-act="np" data-id="${x.id}" title="Nothing Personal: reset this plane's Heat to 0">Nothing Personal</button>`:""}</td></tr>`).join("")}</table>
-    ${soon(4,"plane hops (2 h, 200 mana), finding planes and buying permits.")}
+    <table><tr><th>Plane</th><th>Heat</th><th>Permit</th><th></th></tr>${disc.map(x=>`<tr><td>${esc(x.name)}${x.id===p.id?' <span class="tag">here</span>':""}${S.location.travel?.to===x.id?' <span class="tag warn">bound for</span>':""}</td><td>${x.heat} <span class="tag ${isBurned(x)?"bad":heatBand(x.heat)[1]}">${isBurned(x)?"Burned":heatBand(x.heat)[0]}</span></td>
+     <td class="small">${x.permit?(x.permit.tier==="home"?"home":`${esc(x.permit.tier)} · to ${fmtShort(x.permit.expires)}`):`<button class="btn small ghost" data-act="permit" data-id="${x.id}">Permit · ${cr(permitCost(x.id))}</button>`}</td>
+     <td>${x.id!==p.id&&!S.location.travel?`<button class="btn small" data-act="hop" data-id="${x.id}" ${canHop(x.id)?`disabled title="${esc(canHop(x.id))}"`:""}>Hop</button>`:""}${nothingPersonalReady()&&x.heat>0?` <button class="btn small ghost" data-act="np" data-id="${x.id}" title="Nothing Personal: reset this plane's Heat to 0">Nothing Personal</button>`:""}</td></tr>`).join("")}</table>
+    <label class="f" style="margin-top:10px">Chart a new plane (2 h, ${cfg().travel.hopMana} mana)</label>
+    <div class="row"><select id="newPlane">${S.planes.filter(x=>!x.discovered).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>`<option value="${x.id}">${esc(x.name)} · ${permitTier(x.id)} permit ${cr(permitCost(x.id))}</option>`).join("")}</select><button class="btn small" data-act="hopNew" ${S.location.travel?"disabled":""}>Hop</button></div>
+    <p class="tiny muted">She can steal on any plane. Only planes with a selling permit send buyers. Tender: ${S.train.mana.toLocaleString()} mana.</p>
    </div></div>`;
  },
  stop(){return `<div class="panel" style="margin-top:14px"><h3>Stop</h3><p class="empty">She isn't at a stop.</p>${soon(5,"Targets, casing, the lockpicking minigame, loot rolls with tags, and the pack grid (6×4 to start).")}</div>`},
@@ -887,13 +996,19 @@ const VIEWS={
     <div class="cars">${t.cars.filter(x=>x.built===true).map(x=>{const d=CARBY[x.carId]||{name:x.carId,turnsOn:""};return `<div class="car"><div class="n">${esc(d.name)}</div><div class="tiny muted">${esc(d.turnsOn)}</div></div>`}).join("")}</div>
     <div class="rail"></div>
     ${t.building?`<p class="small">Building: <b>${esc(CARBY[t.building.carId].name)}</b>, done ${fmtShort(t.building.done)}.</p>`:`<p class="small muted">Nothing under construction.</p>`}
-    ${soon(4,"commissioning cars (one at a time) from the Business Treasury.")}</div>
+    </div>
+   <div class="panel" style="grid-column:1/-1"><h3>Commission a car <span class="meta">Business Treasury ${cr(S.money.business)} · one build at a time</span></h3>
+    <table><tr><th>Car</th><th>Cost</th><th>Build</th><th>Turns on</th><th></th></tr>${CARS.filter(d=>!OPENING.includes(d.id)).map(d=>{const n=builtCount(d.id),why=canCommission(d.id),isB=t.building?.carId===d.id;
+      return `<tr><td><b>${esc(d.name)}</b>${d.repeat?' <span class="tag">repeatable</span>':""}${d.flavor?' <span class="tag">flavor</span>':""}${n?` <span class="tag ok">${d.repeat?"× "+n:"built"}</span>`:""}</td><td>${cr(d.cost)}</td><td>${plural(d.days,"day")}</td><td class="small">${esc(d.turnsOn)}</td>
+      <td>${isB?`<span class="tag warn">building · ${fmtShort(t.building.done)}</span>`:(!d.repeat&&n)?"":`<button class="btn small" data-act="commission" data-id="${d.id}" ${why?`disabled title="${esc(why)}"`:""}>Commission</button>`}</td></tr>`}).join("")}</table></div>
    <div class="panel"><h3>Mana tender <span class="meta">${t.mana.toLocaleString()} / ${t.manaCap.toLocaleString()}</span></h3>
     <div class="bar big"><i style="width:${t.mana/t.manaCap*100}%"></i></div>
+    <div class="row" style="margin:6px 0"><button class="btn small" data-act="buyMana" data-q="500">Buy 500 (${cr(500*c.money.manaPrice)})</button><button class="btn small ghost" data-act="buyMana" data-q="99999">Fill the tender (${cr((t.manaCap-t.mana)*c.money.manaPrice)})</button></div>
     <p class="small">Upkeep ${up} mana a day (${c.money.upkeepBase} + ${c.money.upkeepPerCar} per car). Auto-buy ${c.money.autoBuy?`on below ${c.money.autoBuyBelow}`:"off"}, ${c.money.manaPrice} Cr each. A plane hop costs 200.</p></div>
    <div class="panel"><h3>Les Chauves <span class="meta">${S.familiars.bats} + Éclair</span></h3>
     <p class="small">Round, fluffy, cat-sized bat familiars with gold eyes. They drive and maintain the train and deliver orders. <i>Mes petits.</i></p>
-    <dl class="kv"><dt>Bats</dt><dd>${S.familiars.bats} plus Éclair (engineer)</dd><dt>Roost</dt><dd>room for ${S.familiars.roost}</dd><dt>Jeff</dt><dd>${S.jeffAboard?"Aboard (Junior Appraiser)":"On Krakoa"}</dd></dl></div></div>`;
+    <dl class="kv"><dt>Bats</dt><dd>${S.familiars.bats} plus Éclair (engineer)</dd><dt>Roost</dt><dd>room for ${S.familiars.roost}</dd><dt>Jeff</dt><dd>${S.jeffAboard?"Aboard (Junior Appraiser)":"On Krakoa"}</dd></dl>
+    <div class="row" style="margin-top:8px"><button class="btn small" data-act="buyBat" ${S.familiars.bats>=S.familiars.roost?"disabled":""}>New bat · 100 Cr</button><button class="btn small ghost" data-act="roost" ${hasCar("belfry")?"":'disabled title="Needs the Belfry Car"'}>Expand roost +3 · ${cr(roostCost())}</button></div></div></div>`;
  },
  ledger(){
   const months=[...new Set(S.journal.map(e=>monthOf(e.d)))].sort().reverse();const m=UI.jMonth&&months.includes(UI.jMonth)?UI.jMonth:months[0];
@@ -902,7 +1017,12 @@ const VIEWS={
   return `<div class="grid g2" style="margin-top:14px">
    <div class="panel"><h3>Treasuries</h3>
     <dl class="kv"><dt>Business</dt><dd>${cr(S.money.business)}</dd><dt>Personal</dt><dd>${cr(S.money.personal)}</dd><dt>Krakoa owed</dt><dd>${cr(S.money.krakoaOwed)} <span class="tiny muted">(5% of sales, paid at month close)</span></dd>
-    <dt>This month</dt><dd>revenue ${cr(S.money.monthRevenue)} · expenses ${cr(S.money.monthExpense)}</dd></dl></div>
+    <dt>This month</dt><dd>revenue ${cr(S.money.monthRevenue)} · expenses ${cr(S.money.monthExpense)}</dd></dl>
+    <label class="f" style="margin-top:10px">Owner contribution (Personal → Business; not revenue, no XP)</label>
+    <div class="row"><input id="ocAmt" type="number" min="1" step="any" style="width:120px"><button class="btn small" data-act="ownerC">Contribute</button></div></div>
+   <div class="panel"><h3>Selling permits</h3>
+    <table><tr><th>Plane</th><th>Tier</th><th>Expires</th><th></th></tr>${S.planes.filter(p=>p.permit).map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.permit.tier)}</td><td>${p.permit.expires?fmtShort(p.permit.expires):"never"}</td><td>${p.permit.expires?`<button class="btn small ghost" data-act="renew" data-id="${p.id}">Renew · ${cr(p.permit.cost*0.2)}</button>`:""}</td></tr>`).join("")}</table>
+    <p class="tiny muted">Minor 100 · established 250 · major 500 · restricted 1,000 Cr, a year each; renewal is 20% of the original. Auto-renew is ${cfg().permits.autoRenew?"on":"off"} (Settings).</p></div>
    <div class="panel"><h3>Investors</h3>
     <table><tr><th>Name</th><th>Certificates</th><th>Paid</th><th>Cap</th></tr>${S.investors.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.certificates} (${cr(i.invested)})</td><td>${cr(i.paid)}</td><td>${cr(i.cap)}</td></tr>`).join("")}</table>
     <p class="tiny muted">15% of positive monthly profit, split by certificates, until the cap. Nothing in a loss month.</p></div>
@@ -940,6 +1060,12 @@ const VIEWS={
     <div class="row"><input id="intelAmt" type="number" value="1" style="width:80px"><input id="intelWhy" placeholder="Why (optional)" style="flex:1;min-width:120px"><button class="btn small" data-act="intel">Adjust</button></div>
     <label class="f" style="margin-top:10px">Grant a pack (story moments; Bloodline Packs come from new tiers and story)</label>
     <div class="row"><select id="gpType">${PACKS.map(p=>`<option>${p}</option>`).join("")}</select><label class="small"><input type="checkbox" id="gpRare"> Rare guaranteed</label><input id="gpWhy" placeholder="Why (optional)" style="flex:1;min-width:120px"><button class="btn small" data-act="grantPack">Grant</button></div>
+    <label class="f" style="margin-top:10px">Record a sale (story; Krakoa's 5% and COOL XP apply)</label>
+    <div class="row"><input id="ssAmt" type="number" min="1" step="any" placeholder="Cr" style="width:100px"><input id="ssWhy" placeholder="What sold" style="flex:1;min-width:120px"><button class="btn small" data-act="storySale">Record</button></div>
+    <label class="f" style="margin-top:10px">Free permit (good relations)</label>
+    <div class="row"><select id="fpPlane">${S.planes.filter(p=>p.discovered&&!p.permit).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")||"<option value=''>No charted plane without a permit</option>"}</select><button class="btn small" data-act="freePermit">Grant</button></div>
+    <label class="f" style="margin-top:10px">Personal money (gifts, story income)</label>
+    <div class="row"><input id="pmAmt" type="number" step="any" placeholder="± Cr" style="width:100px"><input id="pmWhy" placeholder="Why" style="flex:1;min-width:120px"><button class="btn small" data-act="personal">Adjust</button></div>
     <label class="f" style="margin-top:10px">The awakening</label>
     <button class="btn small ghost" data-act="clsReplay">See the class pick again</button>
     <label class="f" style="margin-top:10px">Jeff</label>
@@ -1009,6 +1135,19 @@ document.addEventListener("click",async ev=>{
     case "rankUp":intelRankUp(a.dataset.id);if(UI.modal?.type==="cardInfo")render();break;
     case "grantPack":grantPack($("#gpType").value,$("#gpWhy").value.trim()||"story",$("#gpRare").checked?{rareGuaranteed:true}:{});commit();render();toast("Pack granted — open it on the Cards tab");break;
     case "np":useNothingPersonal(a.dataset.id);break;
+    case "hop":hop(a.dataset.id);break;
+    case "hopNew":{const id=$("#newPlane")?.value;if(id)hop(id);break}
+    case "waitArrive":{const tr=S.location.travel;if(tr){wait(tr.left);commit();render()}break}
+    case "permit":buyPermit(a.dataset.id);break;
+    case "renew":renewPermit(a.dataset.id);break;
+    case "freePermit":{const id=$("#fpPlane").value;if(id)buyPermit(id,true);break}
+    case "commission":commission(a.dataset.id);break;
+    case "buyMana":buyMana(+a.dataset.q);break;
+    case "buyBat":buyBat();break;
+    case "roost":expandRoost();break;
+    case "ownerC":if(ownerContribution(+$("#ocAmt").value)){commit();render()}break;
+    case "storySale":{const n=+$("#ssAmt").value;if(!(n>0)){toast("Enter an amount");return}recordSale(n,`Sale: ${$("#ssWhy").value.trim()||"story"}`,S.location.planeId);commit();render();break}
+    case "personal":{const n=+$("#pmAmt").value;if(!n){toast("Enter an amount");return}if(S.money.personal+n<0){toast("That would take her Personal Treasury below zero");return}money("personal",n,$("#pmWhy").value.trim()||"story","transfer");commit();render();break}
     case "cls":classPick(a.dataset.id);break;
     case "clsReplay":UI.clsReplay=true;UI.cls=null;render();scrollTo(0,0);break;
     case "clsBack":UI.clsReplay=false;UI.cls=null;render();break;
