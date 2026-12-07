@@ -158,7 +158,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.7.0",MILESTONE=7;
+const APP="finderkeepers",VERSION="0.8.0",MILESTONE=8;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -316,6 +316,7 @@ const DEFAULT_SETTINGS={
  stops:{hiddenPct:25,cratePct:5,restockDays:3,coolSpot:25,coolOther:10,revealIntel:1,crateRarity:[30,40,25,5],lootRarity:{C:[70,25,5,0],U:[50,35,13,2],R:[30,40,25,5],M:[15,35,35,15]},condition:{Damaged:15,Worn:35,Fine:40,Pristine:10}},
  permits:{autoRenew:false},
  guild:{cutPct:20,contractPct:15,caughtPct:10,laidUpPct:25,laidUpDays:3},
+ salon:{slots:6,bidMin:100,bidMax:160,biddersMin:1,biddersMax:3,saleXp:5},
  shop:{baseDemand:4,sellerPct:33,consignPct:25,consignCut:30,consignReturnDays:14,sellerWaitMin:60,estimatePct:50,sellerRarity:[60,30,9,1],appraiseMin:15,repairMin:45,haggleMin:10,counterPct:[35,70],intakeMin:15,packMin:20,shipping:2,backorderDays:7,backorderMember:14,packDays:3,packDaysMember:5,listMakesOrderable:true},
  packs:{size:3,pity:10,odds:{C:60,U:30,R:9,M:1},overflow:{C:1,U:2,R:5,M:10},tierBloodline:true}};
 const SETTING_INFO={
@@ -362,6 +363,12 @@ const SETTING_INFO={
  "guild.contractPct":["Chance a successful heist brings a Contract Pack (%)",""],
  "guild.caughtPct":["Chance a failed heist loses a member for good (%)",""],
  "guild.laidUpPct":["Chance a failed heist lays up a member (%)",""],
+ "salon.slots":["Le Salon Doré display spots (Mythic Rares)","[default]"],
+ "salon.bidMin":["Lowest member bid (% of price)",""],
+ "salon.bidMax":["Highest member bid (% of price)",""],
+ "salon.biddersMin":["Fewest bidders per piece","[default]"],
+ "salon.biddersMax":["Most bidders per piece",""],
+ "salon.saleXp":["COOL XP per auction sale","[default]"],
  "money.carsAsExpense":["Commissioned cars count against the month's profit","[open question]"],
  "permits.autoRenew":["Renew permits automatically when they expire","[default]"],
  "storage.vault":["Vault Car copies","[default]"],
@@ -420,6 +427,7 @@ function freshState(startDate){
     copies:{},catalog:{},blindLots:[],orders:[],consignments:[],
     members:{count:0,cap:10},sellerVisit:null,
     guild:{slots:1,recruits:[],pool:[],crews:[],history:[]},
+    salon:{pieces:[],history:[]},
     train:{cars:OPENING.map(id=>({carId:id,built:true})),building:null,mana:2000,manaCap:2000,flatcars:[]},
     familiars:{bats:3,roost:3,eclair:true},jeffAboard:false,jeffWorkedToday:false,
     theftToday:{},
@@ -730,7 +738,7 @@ function endDay(){
     // 3. Guild
     sec("Guild",resolveHeists(next));
     // 4. Weekly
-    {const n=daysBetween(S.startDate,next);if(n>0&&n%7===0){const lots=rollBlindLots();const W=[`New Blind Lots: ${lots.map(l=>l.tier).join(", ")}.`];if(hasCar("guild")){const pool=rollRecruitPool();W.push(`New recruits at the Guild Car: ${pool.map(r=>`${r.codename} (${RAR[r.rarity]}, skill ${r.skill})`).join(", ")}.`)}sec("Weekly",W)}}
+    {const n=daysBetween(S.startDate,next);if(n>0&&n%7===0){const lots=rollBlindLots();const W=[`New Blind Lots: ${lots.map(l=>l.tier).join(", ")}.`];if(hasCar("guild")){const pool=rollRecruitPool();W.push(`New recruits at the Guild Car: ${pool.map(r=>`${r.codename} (${RAR[r.rarity]}, skill ${r.skill})`).join(", ")}.`)}sec("Weekly",W);if(hasCar("salon")){const A=runAuction(day);if(A.length)sec("Le Salon Doré",A)}}}
     // 5. Consignments
     {const L=[];for(const k of [...S.consignments]){const c=S.copies[k.copyId];if(!c){S.consignments=S.consignments.filter(x=>x!==k);continue}
        if(k.sellsOn<=next){const cut=r2(k.price*cfg().shop.consignCut/100);recordSale(cut,`Consignment cut on ${itemDef(c.itemId).name}`,S.location.planeId);addXP("COOL",3,"consignment sale");
@@ -815,7 +823,8 @@ function snapshotMD(){
   `## Guild`,`- ${hasCar("guild")?`${S.guild.recruits.length}/${rosterCap()} recruits (${S.guild.recruits.map(r=>`${r.codename} ${r.skill}${r.status!=="idle"?` ${r.status}`:""}`).join(", ")||"none"}); ${heistsOut().length} crew${heistsOut().length===1?"":"s"} out`:"No Guild Car yet"}`,"",
   `## Cards`,`- ${Object.entries(S.cards).map(([id,c])=>`${cardName(id)} (rank ${c.rank})`).join(", ")}`,
   `- Locations: ${Object.entries(S.locations).map(([id,l])=>`${cardName(id)} (rank ${l.rank})`).join(", ")}`,
-  `- Golden Ticket members ${S.members.count}/${S.members.cap}`,"",
+  `- Golden Ticket members ${S.members.count}/${S.members.cap}`,
+  `- Le Salon Doré: ${hasCar("salon")?`${S.salon.pieces.map(p=>itemDef(S.copies[p.copyId]?.itemId)?.name).filter(Boolean).join(", ")||"nothing"} up; next auction End Day ${fmtShort(nextAuctionDay())}`:"not built"}`,"",
   `## Planes`,...S.planes.filter(x=>x.discovered).map(x=>`- ${x.name}: Heat ${hv(x)} (${heatBand(x.heat)[0]})${x.permit?`, permit ${x.permit.tier}`:", no permit"}`),"",
   `## Latest journal`,...S.journal.slice(-12).map(e=>`- ${fmtShort(e.d)} ${fmtTime(e.t)} · ${e.cat}: ${e.text}`)];
   return L.join("\n");
@@ -1319,7 +1328,8 @@ function stockViewHtml(){
    ${box("The Hold","hold",holdCap(),hasCar("hold")?"Hot goods cool here.":"Not built yet. Until it is, only La Cachette cools stolen goods.")}
    ${box("Vault","vault",vaultCap(),"Stock, Sealed Crates, and hot pieces waiting for a cooling spot.")}
    ${S.pack.placed.length&&!S.location.stopId?packView(false):""}
-   ${builtCount("flatcar")?box("Flatcars","flatcar",builtCount("flatcar"),"Vehicles from guild Vehicle jobs. They sell through Le Salon Doré (milestone 8)."):""}
+   ${builtCount("flatcar")?box("Flatcars","flatcar",builtCount("flatcar"),"Vehicles from guild Vehicle jobs. They sell through Le Salon Doré."):""}
+   ${hasCar("salon")?`<div class="panel"><h3>In Le Salon Doré <span class="meta">${salonSpotsUsed()} / ${cfg().salon.slots}</span></h3><p class="small muted">Up for the next auction (End Day ${fmtShort(nextAuctionDay())}). Manage them on the Le Salon Doré tab.</p>${S.salon.pieces.length?`<table>${S.salon.pieces.map(p=>{const c=S.copies[p.copyId];return c?`<tr><td>${itemIcon(c.itemId)} <b>${esc(itemDef(c.itemId).name)}</b></td><td class="small">${esc(c.condition)}</td><td class="small">${cr(shelfPrice(c))}${p.reserve?` · reserve ${p.reserve}%`:""}</td></tr>`:""}).join("")}</table>`:`<p class="empty">Nothing up for auction.</p>`}</div>`:""}
    <div class="panel"><h3>On consignment <span class="meta">${S.consignments.length} / ${SEB.consignSlots()}</span></h3><p class="small muted">Sellers' pieces she's selling for them. They sell by themselves on their day (she keeps ${cfg().shop.consignCut}%); orders can't claim them. Also on Le Comptoir.</p>
     ${S.consignments.length?`<table>${S.consignments.map(k=>{const c=S.copies[k.copyId];return c?`<tr><td>${itemIcon(c.itemId)} <b>${esc(itemDef(c.itemId).name)}</b> <span class="tag">${RAR[itemDef(c.itemId).rarity]}</span></td><td class="small">${esc(c.condition)}</td><td class="small">${cr(k.price)}</td><td class="small">sells by ${fmtShort(k.sellsOn)}</td></tr>`:""}).join("")}</table>`:`<p class="empty">Nothing on consignment.</p>`}</div>
    ${box("Shelf","shelf",null,"Listed at the automatic markup: Common 1.2×, Uncommon 1.35×, Rare 1.5×, Mythic Rare 2×, plus COOL. Buyers' orders reserve from here.")}
@@ -1610,8 +1620,70 @@ function stockActions(id,c){
   if(!c.appraised)b.push(`<button class="btn small ghost" data-act="appraise" data-id="${id}" ${aboard()?"":"disabled"}>Appraise</button>`);
   if(c.appraised&&CONDS.indexOf(c.condition)<2&&hasCar("atelier"))b.push(`<button class="btn small ghost" data-act="repair" data-id="${id}">Repair</button>`);
   if(c.place==="vault"&&c.appraised&&!c.hot)b.push(`<button class="btn small" data-act="list" data-id="${id}">List · ${cr(shelfPrice(c))}</button>`);
+  if(salonEligible(c)&&!inSalon(id))b.push(`<button class="btn small ghost" data-act="toSalon" data-id="${id}" ${canSalon(c)?"":"disabled"} title="${esc(salonWhyNot(c)||"Put it up at the next auction")}">To the Salon</button>`);
+  if(inSalon(id)&&c.place==="flatcar")b.push(`<span class="tag ok">in the Salon</span>`);
   if(c.place==="shelf")b.push(c.reservedFor?`<span class="tag ok">order #${c.reservedFor}</span>`:`<button class="btn small ghost" data-act="unlist" data-id="${id}">Unlist</button>`);
   return b.join(" ");
+}
+
+/* ================================================================
+   LE SALON DORÉ (Build Spec §6, milestone 8)
+   Weekly Golden Ticket auctions for Mythic Rares and vehicles.
+   ================================================================ */
+const salonEligible=c=>!c.crate&&(itemDef(c.itemId)?.vehicle?c.place==="flatcar":itemDef(c.itemId)?.rarity==="M"&&(c.place==="vault"||c.place==="shelf"&&!c.reservedFor));
+const inSalon=id=>S.salon.pieces.some(p=>p.copyId===id);
+const salonSpotsUsed=()=>S.salon.pieces.filter(p=>!itemDef(S.copies[p.copyId]?.itemId)?.vehicle).length;
+function salonWhyNot(c){
+  if(!hasCar("salon"))return "Needs Le Salon Doré";if(!aboard())return "She does this aboard";
+  if(!c.appraised)return "Appraise it first";if(c.hot)return "Still hot";
+  if(!itemDef(c.itemId).vehicle&&salonSpotsUsed()>=cfg().salon.slots)return "The Salon's display spots are full";return "";
+}
+const canSalon=c=>!salonWhyNot(c);
+function nextAuctionDay(){const d=daysBetween(S.startDate,S.date);return addDays(S.date,6-((d%7+7)%7))} // End Day of this day runs the auction
+function toSalon(id){const c=S.copies[id];if(!c||!salonEligible(c)||inSalon(id))return;const w=salonWhyNot(c);if(w){toast(w);return}
+  if(!itemDef(c.itemId).vehicle)c.place="salon";
+  S.salon.pieces.push({copyId:id,reserve:0,placed:S.date});log(`Put ${itemDef(c.itemId).name} up in Le Salon Doré for the next auction.`,"Salon");commit();render()}
+function fromSalon(id){const c=S.copies[id];if(c&&c.place==="salon"&&placeCount("vault")>=vaultCap()){toast("The Vault is full");return}S.salon.pieces=S.salon.pieces.filter(p=>p.copyId!==id);if(c&&c.place==="salon"){c.place="vault"}
+  if(c)log(`Took ${itemDef(c.itemId).name} out of Le Salon Doré.`,"Salon");commit();render()}
+function setReserve(id,v){const p=S.salon.pieces.find(x=>x.copyId===id);if(p){p.reserve=+v||0;commit();setTimeout(render,0)}}
+/** One auction: each piece draws 1–3 member bids (never more bidders than members) at 100–160% of its price. */
+function runAuction(when){
+  const L=[],s=cfg().salon,res=[];
+  if(!S.salon.pieces.length)return L;
+  if(!S.members.count){L.push("No Golden Ticket members to bid. Every piece waits for next week.");S.salon.history.unshift({date:when,results:[],note:"no members"});return L}
+  for(const pc of [...S.salon.pieces]){const c=S.copies[pc.copyId];if(!c){S.salon.pieces=S.salon.pieces.filter(x=>x!==pc);continue}
+    const d=itemDef(c.itemId),price=shelfPrice(c),n=Math.min(S.members.count,s.biddersMin+Math.floor(rng("bidders"+pc.copyId)*(s.biddersMax-s.biddersMin+1)));
+    const bids=[];for(let i=0;i<n;i++)bids.push(Math.round(price*(s.bidMin+(s.bidMax-s.bidMin)*rng("bid"+pc.copyId+i))/100));
+    bids.sort((a,b)=>b-a);const best=bids[0]||0,floor=Math.round(price*pc.reserve/100);
+    if(!best||best<floor){res.push({itemId:c.itemId,name:d.name,price,bids,reserve:pc.reserve,sold:false});L.push(`${d.name}: best bid ${cr(best)}${pc.reserve?`, under her ${pc.reserve}% reserve (${cr(floor)})`:""}. It stays for next week.`);continue}
+    recordSale(best,`Le Salon Doré: ${d.name} (${bids.length} bid${bids.length===1?"":"s"})`,cur().id);
+    const e=S.catalog[c.itemId];if(e){e.lifetimeSold++;e.lifetimeRevenue=r2(e.lifetimeRevenue+best)}
+    addXP("COOL",s.saleXp,"Salon sale");
+    S.salon.pieces=S.salon.pieces.filter(x=>x!==pc);delete S.copies[pc.copyId];
+    res.push({itemId:c.itemId,name:d.name,price,bids,reserve:pc.reserve,sold:true,soldFor:best});
+    L.push(`${d.name} sold for ${cr(best)} (${Math.round(best/price*100)}% of its ${cr(price)} price) to the best of ${plural(bids.length,"bid")}: ${bids.map(cr).join(", ")}. Krakoa's 5%: ${cr(r2(best*cfg().money.krakoaPct/100))}.`)}
+  S.salon.history.unshift({date:when,results:res});S.salon.history=S.salon.history.slice(0,30);
+  log(`Auction night at Le Salon Doré: ${res.filter(r=>r.sold).length} sold, ${res.filter(r=>!r.sold).length} kept for next week.`,"Salon");
+  return L;
+}
+function salonView(){
+  if(!hasCar("salon"))return `<div class="panel"><h3>Le Salon Doré</h3><p class="empty">Le Salon Doré isn't built yet. Commission it from the Train tab (70,000 Cr, 14 days). Once it's built, Golden Ticket members bid on her Mythic Rares and vehicles once a week.</p></div>`;
+  const s=cfg().salon,pcs=S.salon.pieces,el=Object.entries(S.copies).filter(([id,c])=>salonEligible(c)&&!inSalon(id));
+  const row=pc=>{const c=S.copies[pc.copyId];if(!c)return "";const d=itemDef(c.itemId),price=shelfPrice(c);
+    return `<tr><td>${itemIcon(c.itemId)} <b>${esc(d.name)}</b> <span class="tag">${d.vehicle?"Vehicle":RAR[d.rarity]}</span><div class="tiny muted">${esc(c.condition)} · since ${fmtShort(pc.placed)}</div></td>
+     <td class="small">${cr(price)}<div class="tiny muted">bids ${cr(Math.round(price*s.bidMin/100))}–${cr(Math.round(price*s.bidMax/100))}</div></td>
+     <td class="small"><select data-reserve="${pc.copyId}" title="She won't sell below this">${[0,110,120,130,140,150].map(v=>`<option value="${v}" ${pc.reserve===v?"selected":""}>${v?`Reserve ${v}%`:"No reserve"}</option>`).join("")}</select></td>
+     <td><button class="btn small ghost" data-act="fromSalon" data-id="${pc.copyId}">Take out</button></td></tr>`};
+  const last=S.salon.history[0];
+  return `<div class="grid2">
+   <div class="panel"><h3>On the block <span class="meta">${salonSpotsUsed()} / ${s.slots} spots${pcs.length>salonSpotsUsed()?` · ${plural(pcs.length-salonSpotsUsed(),"vehicle")} on flatcars`:""}</span></h3>
+    <p class="small muted">Next auction: End Day on <b>${fmtDate(nextAuctionDay())}</b>. Each piece draws ${s.biddersMin}–${s.biddersMax} bids from Golden Ticket members (${S.members.count} now; never more bidders than members) at ${s.bidMin}–${s.bidMax}% of its price. The best bid wins, unless it's under her reserve; unsold pieces stay for next week. Sales pay Krakoa's ${cfg().money.krakoaPct}% and give COOL XP.</p>
+    ${pcs.length?`<table>${pcs.map(row).join("")}</table>`:`<p class="empty">Nothing up for auction.</p>`}</div>
+   <div class="panel"><h3>Ready for the Salon</h3><p class="small muted">Mythic Rares in the Vault or on the shelf, and vehicles on flatcars. Appraised and clean only.</p>
+    ${el.length?`<table>${el.map(([id,c])=>{const d=itemDef(c.itemId),w=salonWhyNot(c);return `<tr><td>${itemIcon(c.itemId)} <b>${esc(d.name)}</b> <span class="tag">${d.vehicle?"Vehicle":RAR[d.rarity]}</span><div class="tiny muted">${c.appraised?esc(c.condition):"not appraised"}${c.hot?` · ${c.heat}% hot`:""} · ${c.place}</div></td><td class="small">${c.appraised?cr(shelfPrice(c)):"?"}</td><td><button class="btn small" data-act="toSalon" data-id="${id}" ${w?"disabled":""} title="${esc(w||"")}">Put up</button>${w?`<div class="tiny muted">${esc(w)}</div>`:""}</td></tr>`}).join("")}</table>`:`<p class="empty">No Mythic Rares or vehicles on hand.</p>`}</div>
+   <div class="panel"><h3>Last auction${last?` <span class="meta">${fmtDate(last.date)}</span>`:""}</h3>
+    ${last?(last.results.length?`<table>${last.results.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="small">${r.sold?`<span class="tag ok">sold ${cr(r.soldFor)}</span>`:`<span class="tag">kept</span>`}</td><td class="small muted">${r.bids.length?r.bids.map(cr).join(" · "):"no bids"}${r.reserve?` · reserve ${r.reserve}%`:""}</td></tr>`).join("")}</table>`:`<p class="empty">No bidders: ${esc(last.note||"nothing sold")}.</p>`):`<p class="empty">No auctions yet.</p>`}</div>
+  </div>`;
 }
 
 /* ================================================================
@@ -1760,7 +1832,7 @@ function newGame(startDate){
 /* ================================================================
    RENDER
    ================================================================ */
-const TABS=[["map","Station map"],["seb","Seb"],["stop","Stop"],["comptoir","Le Comptoir"],["stock","Stock"],["orders","Orders"],["guild","Guild"],["cards","Cards"],["train","Train"],["ledger","Ledger"],["settings","Settings"]];
+const TABS=[["map","Station map"],["seb","Seb"],["stop","Stop"],["comptoir","Le Comptoir"],["stock","Stock"],["orders","Orders"],["guild","Guild"],["salon","Le Salon Doré"],["cards","Cards"],["train","Train"],["ledger","Ledger"],["settings","Settings"]];
 function go(t){UI.tab=t;lsSet(LS.tab,t);render();scrollTo(0,0)}
 const choosing=()=>S&&(!S.seb.className||UI.clsReplay);
 function render(){if(UI.sellerToast){UI.sellerToast=false;setTimeout(()=>toast("A seller walked into Le Comptoir"),0)}if(UI.orderToast){const n=UI.orderToast;UI.orderToast=0;setTimeout(()=>toast(`${plural(n,"new order")}`),0)}renderTop();$("#app").innerHTML=S?(choosing()?classView():(VIEWS[UI.tab]||VIEWS.map)()):(UI.tab==="settings"?VIEWS.settings():startView());renderModal();renderFoot();if(S&&UI.pick&&(UI.tab==="stop"||UI.tab==="stock"))mountPick();else if(lockCtl){lockCtl.destroy();lockCtl=null}}
@@ -1870,6 +1942,7 @@ const VIEWS={
  comptoir(){return comptoirView()},
  orders(){return ordersView()},
  guild(){return guildView()},
+ salon(){return salonView()},
  cards(){
   const groups={};S.packs.forEach((p,i)=>{const k=p.type+(p.rareGuaranteed?"|R":"");(groups[k]=groups[k]||[]).push(i)});
   const f=UI.cf||(UI.cf={pack:"",own:"owned"});
@@ -2084,6 +2157,8 @@ document.addEventListener("click",async ev=>{
     case "moveCopy":moveCopy(a.dataset.id,a.dataset.to);break;
     case "repair":repair(a.dataset.id);break;
     case "list":listCopy(a.dataset.id);break;
+    case "toSalon":toSalon(a.dataset.id);break;
+    case "fromSalon":fromSalon(a.dataset.id);break;
     case "unlist":unlistCopy(a.dataset.id);break;
     case "sAppraise":appraiseSeller();break;
     case "offer":makeOffer(+$("#offer").value);break;
@@ -2136,6 +2211,7 @@ document.addEventListener("change",ev=>{
   if(ev.target.id==="hVeh"){UI.heist.vehicle=ev.target.checked;return}
   if(ev.target.id==="hPlane"||ev.target.id==="hLoc"){UI.heist[ev.target.id==="hPlane"?"planeId":"locationId"]=ev.target.value;return}
   if(ev.target.dataset?.orderable){const e=S.catalog[ev.target.dataset.orderable];if(e){e.orderable=ev.target.checked;commit();setTimeout(render,0)}return}
+  if(ev.target.dataset?.reserve){setReserve(ev.target.dataset.reserve,ev.target.value);return}
   if(ev.target.dataset?.move){const id=ev.target.dataset.move,to=ev.target.value;if(to)setTimeout(()=>moveCopy(id,to),0);return}
   if(ev.target.id==="cfPack"){UI.cf.pack=ev.target.value;setTimeout(render,0);return}
   if(ev.target.id==="cfOwn"){UI.cf.own=ev.target.value;setTimeout(render,0);return}
