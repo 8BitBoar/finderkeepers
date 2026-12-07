@@ -125,6 +125,10 @@ label.f{display:block;font-size:12.5px;color:var(--muted);margin:6px 0 2px}
 .pit span{max-width:100%;overflow:hidden}
 .dghost{position:fixed;z-index:80;pointer-events:none;border:2px dashed #8d8a83;border-radius:3px;background:rgba(214,181,122,.15);display:flex;align-items:center;justify-content:center}
 .dghost.bad{border-color:var(--red);background:rgba(200,80,74,.2)}.dghost svg{width:22px;height:22px}
+.seller{border:1px solid var(--line);border-radius:6px;padding:10px;background:rgba(94,22,33,.15)}
+.ticket{position:relative;max-width:300px;height:92px;margin:6px 0 10px;border-radius:8px;background:linear-gradient(135deg,#17171a,#0b0b0d);border:2px solid var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 0 0 4px #0b0b0d,inset 0 0 0 5px rgba(214,181,122,.5)}
+.ticket span{font-family:Georgia,serif;font-style:italic;font-size:11px;color:var(--gold)}.ticket b{font-family:Georgia,serif;letter-spacing:.25em;color:var(--gold2);font-size:17px;text-shadow:0 1px 0 #3a2a14}
+.ticket i{position:absolute;right:16px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--onyx);border:1px solid var(--gold)}
 .start{max-width:560px;margin:60px auto;text-align:center}
 .start svg.crest{width:110px;height:110px}
 .report .sec{margin:10px 0}
@@ -151,7 +155,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.5.0",MILESTONE=5;
+const APP="finderkeepers",VERSION="0.6.0",MILESTONE=6;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -231,9 +235,10 @@ const owned=id=>S.cards[id]||S.locations[id]||null;
 /** Sum of an effect type over every card she owns, at its current rank. */
 function cardVal(type){let v=0;for(const [id,o] of Object.entries(S?.cards||{})){const d=CAT.byId[id];if(d&&d.effect?.type===type)v+=(d.effect.values||[])[Math.min(o.rank,5)-1]||0}return v}
 /** Which effect types do something yet, and when the rest arrive. */
+const WIRED_M6=["sellerOpen%","orderIntelChance","patience","haggleMin","returning%","revealFloor","natural20","blindLots","lotOdds"];
 const WIRED={maxCharges:"now",refill:"now",invRows:"now",memberCap:"now",cachetteSlots:"now",coolBonus:"now",nothingPersonal:"now",daywalker:5,casingMin:5,mistStep:5,casingIntelChance:5,insideMan:5,sweetSpot:5,"sweetSpot%":5,"strain%":5,skeletonKey:5,travelMin:5,heatPerSnap:5,heatPerItem:5,"heat%":5,
   "sellerOpen%":6,orderIntelChance:6,patience:6,haggleMin:6,"returning%":6,revealFloor:6,"coolSpeed%":5,natural20:6,blindLots:6,lotOdds:6,poolSize:7,"heistSuccess%":7};
-const wiredNote=t=>WIRED[t]==="now"?`<span class="tag ok">active</span>`:WIRED[t]?`<span class="tag">works from milestone ${WIRED[t]}</span>`:"";
+const wiredNote=t=>(WIRED[t]==="now"||(MILESTONE>=5&&WIRED[t]===5)||(MILESTONE>=6&&WIRED[t]===6))?`<span class="tag ok">active</span>`:WIRED[t]?`<span class="tag">works from milestone ${WIRED[t]}</span>`:"";
 /** The cards a pack type can hold. */
 function packPool(type){
   const cs=CAT.cards.filter(c=>!c.retired),ls=LCAT.locations.filter(c=>!c.retired);
@@ -307,6 +312,7 @@ const DEFAULT_SETTINGS={
  travel:{hopMana:200,hopMinutes:120,moveMana:50},
  stops:{hiddenPct:25,cratePct:5,restockDays:3,coolDays:3,revealIntel:1,crateRarity:[30,40,25,5],lootRarity:{C:[70,25,5,0],U:[50,35,13,2],R:[30,40,25,5],M:[15,35,35,15]},condition:{Damaged:15,Worn:35,Fine:40,Pristine:10}},
  permits:{autoRenew:false},
+ shop:{baseDemand:4,sellerPct:33,consignPct:25,consignCut:30,consignReturnDays:14,sellerWaitMin:60,estimatePct:50,sellerRarity:[60,30,9,1],appraiseMin:15,repairMin:45,haggleMin:10,intakeMin:15,packMin:20,shipping:2,backorderDays:7,backorderMember:14,listMakesOrderable:true},
  packs:{size:3,pity:10,odds:{C:60,U:30,R:9,M:1},overflow:{C:1,U:2,R:5,M:10},tierBloodline:true}};
 const SETTING_INFO={
  "clock.wakeTime":["Wake time after End Day (minutes after midnight; 480 = 8:00 AM)","[default]"],
@@ -334,6 +340,13 @@ const SETTING_INFO={
  "stops.restockDays":["Days a robbed stop takes to restock","[default]"],
  "stops.coolDays":["Days hot goods take to cool","[default]"],
  "stops.revealIntel":["Intel to reveal a \"?\" stop from the Map Room","[default]"],
+ "shop.baseDemand":["Shop base demand (orders a day)",""],
+ "shop.sellerPct":["Chance a seller walks in each Shop Cycle (%)",""],
+ "shop.sellerWaitMin":["Minutes a seller waits at the counter","[default]"],
+ "shop.estimatePct":["Seller value estimate before appraisal (± %)","[default]"],
+ "shop.consignCut":["Her consignment cut (%)",""],
+ "shop.shipping":["Shipping per order (Cr)","[default]"],
+ "shop.listMakesOrderable":["Listing an item marks it orderable","[default]"],
  "money.carsAsExpense":["Commissioned cars count against the month's profit","[open question]"],
  "permits.autoRenew":["Renew permits automatically when they expire","[default]"],
  "storage.vault":["Vault Car copies","[default]"],
@@ -407,7 +420,8 @@ function migrate(s){
   const base=freshState(s.startDate||s.date);delete base.meta;delete base.seed;
   fill(s,base);
   for(const p of PCAT.planes)if(!s.planes.find(x=>x.id===p.id))s.planes.push({id:p.id,name:p.name,discovered:false,permit:null,heat:0,burnedUntil:null,rep:0,repXp:0,returning:0,adQueue:[],stops:[]});
-  s.meta.version=VERSION;s.daily=s.daily||{};
+  s.meta.version=VERSION;s.daily=s.daily||{};s.shop=s.shop||{sellerSeq:0,orderSeq:0,custSeq:0};
+  if(!s.blindLotsRolled){const keep=S;S=s;try{rollBlindLots()}finally{S=keep}}
   const here=s.planes.find(p=>p.id===s.location.planeId);if(here&&!here.rolledOn&&!(here.stops||[]).length){const keep=S;S=s;try{rollStops(here.id)}finally{S=keep}}
   return s;
 }
@@ -650,19 +664,23 @@ function arrive(t){
 const awakeMins=()=>S.time-S.awakeSince;
 const isLate=()=>awakeMins()>=cfg().clock.lateHours*60;
 /** Moves the clock, running every Shop Cycle it crosses at its own timestamp. */
-function advance(minutes){
+function advance(minutes,opt={}){
   const target=S.time+Math.max(0,Math.round(minutes));const cyc=S.shopCycleMinutes||cfg().clock.shopCycleMinutes;
   const tr=S.location.travel,arriveAt=tr?S.time+tr.left:Infinity,start=S.time;
   let next=Math.floor(S.time/cyc)*cyc+cyc;
-  while(next<=target){if(arriveAt<=next&&S.location.travel){S.time=arriveAt;arrive(arriveAt)}S.time=next;if(S.open&&hasCar("comptoir"))shopCycle(next);next+=cyc}
+  let stopAt=null;
+  while(next<=target){if(arriveAt<=next&&S.location.travel){S.time=arriveAt;arrive(arriveAt)}S.time=next;
+    if(S.sellerVisit&&S.time>=S.sellerVisit.leaves)sellerLeaves("tired of waiting");
+    if(S.open&&hasCar("comptoir")){const ev=shopCycle(next);if(opt.stopOnSeller&&ev?.seller){stopAt=next;break}}next+=cyc}
+  if(stopAt!=null){if(S.location.travel)S.location.travel.left-=stopAt-start;S.time=stopAt;return stopAt-start}
   if(S.location.travel){if(arriveAt<=target){S.time=arriveAt;arrive(arriveAt)}else S.location.travel.left-=target-start}
-  S.time=target;
+  S.time=target;return target-start;
 }
 /** One Shop Cycle. Sellers and buyers arrive here in milestone 6. */
-function shopCycle(t){S.cyclesToday=(S.cyclesToday||0)+1}
+function shopCycle(t){S.cyclesToday=(S.cyclesToday||0)+1;const ev=shopCycleRun(t);if(ev.seller)UI.sellerToast=true;if(ev.orders)UI.orderToast=(UI.orderToast||0)+ev.orders;return ev}
 /** An action: takes 1.5× as long once she's been awake 12 hours. Returns the minutes it took. */
 function act(minutes,fn){const m=isLate()?Math.round(minutes*cfg().clock.lateMult):minutes;const start=S.time;fn&&fn(start);advance(m);return m}
-function wait(minutes){const was=isLate();advance(minutes);log(`Waited ${fmtDur(minutes)}.`,"Clock");if(!was&&isLate())log(`She's been up ${cfg().clock.lateHours} hours: everything now takes ${cfg().clock.lateMult}× as long.`,"Clock")}
+function wait(minutes){const was=isLate();const m=advance(minutes,{stopOnSeller:true});log(`Waited ${fmtDur(m)}${m<minutes?" (a seller walked in)":""}.`,"Clock");if(!was&&isLate())log(`She's been up ${cfg().clock.lateHours} hours: everything now takes ${cfg().clock.lateMult}× as long.`,"Clock")}
 /** Story scene: the clock moves by hand and the time doesn't count toward late hours. */
 function scene(hours,note){const m=Math.round(hours*60);advance(m);S.awakeSince+=m;log(`Scene: ${fmtDur(m)}${note?` — ${note}`:""}. The clock moved by hand; no late-hours penalty.`,"Story")}
 function toggleOpen(){
@@ -683,6 +701,7 @@ function endDay(){
     const c=cfg();
     // Asleep means aboard: leave any stop and unload the pack
     if(S.location.stopId){leaveStop(true);unloadPack()}
+    if(S.sellerVisit)sellerLeaves("closing time");
     // 1. Picks
     {const p=S.seb.picks,before=p.charges;p.charges=Math.min(p.max,p.charges+p.refill);sec("Picks",[p.charges>before?`Picks recharged: ${before} → ${p.charges} of ${p.max}.`:`Picks full: ${p.charges} of ${p.max}.`])}
     // 2. Heat
@@ -694,8 +713,17 @@ function endDay(){
     // 3. Guild
     if(S.guild.crews.some(cw=>cw.heist))sec("Guild",["Crews out (heist results arrive in milestone 7)."]);
     // 4. Weekly
-    {const n=daysBetween(S.startDate,next);if(n>0&&n%7===0)sec("Weekly",["A new week: recruits and Blind Lots refresh here once the guild and shop are running (milestones 6–7)."])}
-    // 5–6 consignments and backorders arrive in milestone 6
+    {const n=daysBetween(S.startDate,next);if(n>0&&n%7===0){const lots=rollBlindLots();sec("Weekly",[`New Blind Lots: ${lots.map(l=>l.tier).join(", ")}.`])}}
+    // 5. Consignments
+    {const L=[];for(const k of [...S.consignments]){const c=S.copies[k.copyId];if(!c){S.consignments=S.consignments.filter(x=>x!==k);continue}
+       if(k.sellsOn<=next){const cut=r2(k.price*cfg().shop.consignCut/100);recordSale(cut,`Consignment cut on ${itemDef(c.itemId).name}`,S.location.planeId);addXP("COOL",3,"consignment sale");
+         const e=S.catalog[c.itemId];if(e)e.lifetimeSold++;delete S.copies[k.copyId];S.consignments=S.consignments.filter(x=>x!==k);L.push(`${itemDef(c.itemId).name} sold on consignment for ${cr(k.price)}; her ${cfg().shop.consignCut}% is ${cr(cut)}.`)}
+       else if(k.returnOn<=next){delete S.copies[k.copyId];S.consignments=S.consignments.filter(x=>x!==k);L.push(`${itemDef(c.itemId).name} didn't sell and went back to its consignor.`)}}
+     sec("Consignment",L)}
+    // 6. Backorders
+    {const L=[];for(const o of [...S.orders]){if(!orderReady(o)&&o.backorderUntil<=next){for(const it of o.items)if(it.copyId&&S.copies[it.copyId])S.copies[it.copyId].reservedFor=null;S.orders=S.orders.filter(x=>x!==o);L.push(`Order #${o.id} from ${planeName(o.planeId)} cancelled: the backorder ran out. Only the sale is lost.`)}}
+     for(const o of S.orders)reserveFor(o);
+     const ready=S.orders.filter(orderReady).length;if(ready)L.push(`${plural(ready,"order")} ready to pack.`);sec("Orders",L)}
     // 7. Hot goods
     sec("Hot goods",coolGoods(next));
     // 8. Stops: restock timers just run out; stops re-roll when she next arrives on a plane
@@ -763,6 +791,9 @@ function snapshotMD(){
   `- Cars: ${S.train.cars.filter(c=>c.built===true).map(c=>CARBY[c.carId]?.name||c.carId).join(", ")}${S.train.building?`; building ${CARBY[S.train.building.carId].name} (done ${fmtShort(S.train.building.done)})`:""}`,
   `- Mana ${S.train.mana.toLocaleString()} / ${S.train.manaCap.toLocaleString()} · Les Chauves: ${S.familiars.bats} bats + Éclair (roost ${S.familiars.roost})`,
   `- La Cachette ${placeCount("cachette")}/${cachetteSlots()} · Hold ${placeCount("hold")}/${holdCap()} · Vault ${placeCount("vault")}/${vaultCap()}`,"",
+  `## Shop`,`- Le Comptoir ${S.open?"open":"closed"}${S.sellerVisit?`; a seller is at the counter with ${itemDef(S.sellerVisit.itemId).name}`:""}`,
+  `- Shelf ${placeCount("shelf")} · consignments ${S.consignments.length}/${SEB.consignSlots()} · orders ${S.orders.length} (${S.orders.filter(orderReady).length} ready) · Golden Ticket ${S.members.count}/${S.members.cap}`,
+  `- Blind Lots this week: ${(S.blindLots||[]).map(l=>l.tier).join(", ")||"none"}`,"",
   `## Cards`,`- ${Object.entries(S.cards).map(([id,c])=>`${cardName(id)} (rank ${c.rank})`).join(", ")}`,
   `- Locations: ${Object.entries(S.locations).map(([id,l])=>`${cardName(id)} (rank ${l.rank})`).join(", ")}`,
   `- Golden Ticket members ${S.members.count}/${S.members.cap}`,"",
@@ -1233,11 +1264,11 @@ function stopViewHtml(){
     ${UI.pick&&!UI.pick.crate?"":""}</div>
    ${UI.pick&&!UI.pick.crate?packView(true):""}</div>`;
 }
-function stockRow(id,c){const d=itemDef(c.itemId);
+function stockRow(id,c){const d=itemDef(c.itemId);const acts=stockActions(id,c);
   return `<tr><td>${itemIcon(c.itemId)} <b>${esc(c.crate?`Sealed Crate (${c.crate.tag})`:d.name)}</b> <span class="tag">${RAR[d.rarity]}</span></td>
    <td class="small">${c.crate?`${c.crate.open}/3 locks`:c.appraised?esc(c.condition):"?"}</td>
-   <td class="small">${c.crate?"":cr(d.baseValue)}</td>
-   <td class="small">${c.crate?`<button class="btn small" data-act="openCrate" data-id="${id}" ${S.location.stopId||UI.pick?"disabled":""}>Open</button>`:c.hot?(c.hotUntil?`<span class="tag warn">cooling · ${fmtShort(c.hotUntil)}</span>`:`<span class="tag bad">hot · waiting</span>`):'<span class="tag ok">cool</span>'}</td></tr>`}
+   <td class="small">${c.crate?"":c.appraised?cr(trueValue(c)):`~${cr(baseWithLore(c.itemId))}`}</td>
+   <td class="small">${c.crate?`<button class="btn small" data-act="openCrate" data-id="${id}" ${S.location.stopId||UI.pick?"disabled":""}>Open</button>`:c.hot?(c.hotUntil?`<span class="tag warn">cooling · ${fmtShort(c.hotUntil)}</span>`:`<span class="tag bad">hot · waiting</span>`):'<span class="tag ok">cool</span>'}${acts?`<div style="margin-top:3px">${acts}</div>`:""}</td></tr>`}
 function stockViewHtml(){
   const by=pl=>Object.entries(S.copies).filter(([,c])=>c.place===pl);
   const box=(n,pl,cap,d)=>{const r=by(pl);return `<div class="panel"><h3>${n} <span class="meta">${r.length}${cap!=null?` / ${cap}`:""}</span></h3><p class="small muted">${d}</p>${r.length?`<table>${r.map(([id,c])=>stockRow(id,c)).join("")}</table>`:`<p class="empty">Empty.</p>`}</div>`};
@@ -1247,10 +1278,10 @@ function stockViewHtml(){
    ${box("The Hold","hold",holdCap(),hasCar("hold")?"Hot goods cool here.":"Not built yet. Until it is, only La Cachette cools stolen goods.")}
    ${box("Vault","vault",vaultCap(),"Stock, Sealed Crates, and hot pieces waiting for a cooling spot.")}
    ${S.pack.placed.length&&!S.location.stopId?packView(false):""}
-   <div class="panel"><h3>Shelf <span class="meta">${by("shelf").length}</span></h3><p class="empty">Appraising and listing arrive in milestone 6.</p></div>
+   ${box("Shelf","shelf",null,"Listed at the automatic markup: Common 1.2×, Uncommon 1.35×, Rare 1.5×, Mythic Rare 2×, plus COOL. Buyers' orders reserve from here.")}
    <div class="panel"><h3>Catalog <span class="meta">${Object.keys(S.catalog).length} items</span></h3>
-    ${Object.keys(S.catalog).length?`<table><tr><th>Item</th><th>Lore</th></tr>${Object.entries(S.catalog).map(([id,e])=>`<tr><td>${itemIcon(id)} ${esc(itemDef(id)?.name||id)}</td><td class="small">Lore ${e.lore} <span class="bar" style="display:inline-block;width:70px;vertical-align:middle"><i style="width:${e.loreXp/(2*(e.lore+1))*100}%"></i></span></td></tr>`).join("")}</table>`:`<p class="empty">Every item she's ever had gets an entry here.</p>`}
-    ${soon(6,"orderable toggles, and Lore raising base value.")}</div></div>`;
+    ${Object.keys(S.catalog).length?`<table><tr><th>Item</th><th>Orderable</th><th>Price (Fine)</th><th>Lore</th></tr>${Object.entries(S.catalog).map(([id,e])=>`<tr><td>${itemIcon(id)} ${esc(itemDef(id)?.name||id)}<div class="tiny muted">sold ${e.lifetimeSold}${e.lifetimeRevenue?` · ${cr(e.lifetimeRevenue)}`:""}</div></td><td><input type="checkbox" data-orderable="${id}" ${e.orderable?"checked":""}></td><td class="small">${cr(priceFor(id,"Fine"))}</td><td class="small">Lore ${e.lore} <span class="bar" style="display:inline-block;width:70px;vertical-align:middle"><i style="width:${e.loreXp/(2*(e.lore+1))*100}%"></i></span></td></tr>`).join("")}</table>`:`<p class="empty">Every item she's ever had gets an entry here.</p>`}
+    <p class="tiny muted">Orderable items can be ordered even when out of stock (they become backorders). Each Lore level adds ${Object.entries(LORE_RATE).map(([k,v])=>`${v}%`).join(" / ")} of the original base value by rarity. Listing an item marks it orderable.</p></div></div>`;
 }
 /* ---------------- drag and drop into the pack ---------------- */
 let drag=null;
@@ -1279,6 +1310,234 @@ document.addEventListener("contextmenu",ev=>{const p=ev.target.closest("[data-co
 document.addEventListener("dblclick",ev=>{const p=ev.target.closest("[data-copy]");if(p)returnLoot(p.dataset.copy)});
 
 /* ================================================================
+   THE SHOP (Build Spec §6, milestone 6)
+   ================================================================ */
+const MARKUP={C:1.2,U:1.35,R:1.5,M:2};
+const LORE_RATE={C:3,U:2,R:1.5,M:1};
+const CONDS=["Damaged","Worn","Fine","Pristine"];
+/** Base value with Lore: every Lore level adds a flat share of the original base value. */
+function baseWithLore(id){const d=itemDef(id);if(!d)return 0;const e=S.catalog[id];return r2(d.baseValue*(1+(e?.lore||0)*LORE_RATE[d.rarity]/100))}
+const trueValue=c=>r2(baseWithLore(c.itemId)*(COND[c.condition]??1));
+const priceFor=(itemId,cond)=>r2(baseWithLore(itemId)*(COND[cond]??1)*MARKUP[itemDef(itemId).rarity]*(1+SEB.pricePct()/100));
+const shelfPrice=c=>priceFor(c.itemId,c.condition);
+const aboard=()=>!S.location.stopId;
+const shopBits=()=>S.shop||(S.shop={sellerSeq:0,orderSeq:0,custSeq:0});
+/* ---------------- appraisal, repair, listing ---------------- */
+function appraiseMins(){return S.jeffAboard?cfg().shop.appraiseMin/2:cfg().shop.appraiseMin}
+function appraise(id){
+  const c=S.copies[id];if(!c||c.appraised||c.crate)return;if(!aboard()){toast("Appraising happens at the counter aboard");return}
+  const m=act(appraiseMins(),()=>{});c.appraised=true;if(S.jeffAboard)S.jeffWorkedToday=true;
+  log(`Appraised ${itemDef(c.itemId).name}${S.jeffAboard?" (Jeff sniffed it and turned it over in his paws)":""}: ${c.condition}, worth ${cr(trueValue(c))} (${fmtDur(m)}).`,"Shop");commit();render();
+}
+function repair(id){
+  const c=S.copies[id];if(!c||!c.appraised)return;if(!hasCar("atelier")){toast("Repairs need the Atelier");return}if(!aboard()){toast("She needs to be aboard");return}
+  const i=CONDS.indexOf(c.condition);if(i>=2){toast("Repairs only go as far as Fine");return}
+  act(cfg().shop.repairMin,()=>{});const b=c.condition;c.condition=CONDS[i+1];addXP("COOL",3,"repair");
+  log(`Repaired ${itemDef(c.itemId).name} in the Atelier: ${b} → ${c.condition}.`,"Shop");commit();render();
+}
+function listCopy(id){
+  const c=S.copies[id];if(!c)return;if(!c.appraised){toast("Appraise it first");return}if(c.hot){toast("Still hot. It has to cool first.");return}
+  c.place="shelf";c.listedOn=S.date;const e=S.catalog[c.itemId];if(e&&cfg().shop.listMakesOrderable)e.orderable=true;
+  log(`Listed ${itemDef(c.itemId).name} (${c.condition}) at ${cr(shelfPrice(c))}.`,"Shop");
+  fillBackorders(c.itemId);commit();render();
+}
+function unlistCopy(id){const c=S.copies[id];if(!c||c.place!=="shelf")return;if(c.reservedFor){toast("It's reserved for an order");return}if(placeCount("vault")>=vaultCap()){toast("The Vault is full");return}c.place="vault";c.listedOn=null;commit();render()}
+/* ---------------- walk-in sellers and haggling ---------------- */
+function sellerArrives(){
+  const sp=cfg().shop,r=weightedPick({C:sp.sellerRarity[0],U:sp.sellerRarity[1],R:sp.sellerRarity[2],M:sp.sellerRarity[3]},"sellerR");
+  const pool=ICAT.items.filter(i=>!i.vehicle&&!i.retired);const ofR=pool.filter(i=>i.rarity===r);const it=(ofR.length?ofR:pool)[Math.floor(rng("sellerI")*(ofR.length||pool.length))];
+  const cond=rollCondition("sellerCond"),value=r2(baseWithLore(it.id)*COND[cond]);
+  const askPct=Math.max(0.3,(0.7+rng("ask")*0.3)-cardVal("sellerOpen%")/100),floorPct=Math.max(0.2,(0.4+rng("floor")*0.2)-SEB.pricePct()/100);
+  const est=sp.estimatePct/100,lo=r2(value*(1-est*rng("estLo"))),hi=r2(value*(1+est*rng("estHi")));
+  S.sellerVisit={id:++shopBits().sellerSeq,itemId:it.id,condition:cond,value,ask:r2(value*askPct),floor:r2(Math.min(value*floorPct,value*askPct)),patience:3+cardVal("patience"),round:0,
+    wantsConsign:rng("consign")<sp.consignPct/100,appraised:false,estimate:[Math.min(lo,value),Math.max(hi,value)],arrived:S.time,leaves:S.time+sp.sellerWaitMin};
+  log(`A seller walked into Le Comptoir with ${it.name} (${RAR[it.rarity]})${S.sellerVisit.wantsConsign?", hoping to consign it":""}.`,"Shop");
+  return true;
+}
+function sellerLeaves(why){if(!S.sellerVisit)return;log(`The seller with ${itemDef(S.sellerVisit.itemId).name} left${why?` (${why})`:""}.`,"Shop");S.sellerVisit=null}
+function haggleMins(){return Math.max(4,cfg().shop.haggleMin-cardVal("haggleMin"))}
+function appraiseSeller(){const v=S.sellerVisit;if(!v||v.appraised)return;act(appraiseMins(),()=>{});v.appraised=true;if(S.jeffAboard)S.jeffWorkedToday=true;log(`Appraised the seller's ${itemDef(v.itemId).name}: ${v.condition}, worth ${cr(v.value)}.`,"Shop");commit();render()}
+function floorHint(){const r=S.cards["read-the-room"]?.rank||0,v=S.sellerVisit;if(!r||!v)return null;if(r>=3)return [v.floor,v.floor];return [r2(v.floor*0.9),r2(v.floor*1.1)]}
+function buyFromSeller(price,how){
+  const v=S.sellerVisit;if(S.money.business<price){toast(`The Business Treasury has ${cr(S.money.business)}`);return false}
+  if(placeCount("vault")>=vaultCap()){toast("The Vault is full");return false}
+  money("business",-price,`Bought ${itemDef(v.itemId).name} from a walk-in seller`,"expense");
+  const id=newCopyId();S.copies[id]={itemId:v.itemId,condition:v.condition,appraised:v.appraised,hot:false,hotUntil:null,origin:"bought",from:{date:S.date,price},place:"vault"};catalogGain(v.itemId);
+  const under=Math.max(0,(v.value-price)/v.value);addXP("COOL",2+Math.floor(under*10),"bought from a seller");
+  log(`Bought ${itemDef(v.itemId).name} for ${cr(price)}${how?` (${how})`:""}: ${Math.round(under*100)}% under its value. Clean, into the Vault.`,"Shop");
+  S.sellerVisit=null;return true;
+}
+function makeOffer(amount){
+  const v=S.sellerVisit;if(!v||v.wantsConsign)return;amount=r2(amount);if(!(amount>0)){toast("Enter an offer");return}
+  act(haggleMins(),()=>{});v.round++;
+  if(amount>=v.ask){buyFromSeller(amount,`round ${v.round}`)}
+  else if(amount>=v.floor){const p=0.3+0.7*(amount-v.floor)/Math.max(0.01,v.ask-v.floor);
+    if(rng("haggle")<p)buyFromSeller(amount,`haggled in round ${v.round}`);else{v.last=`Not for ${cr(amount)}. They're still listening.`;log(`Offered ${cr(amount)}; the seller wants more.`,"Shop")}}
+  else{v.patience--;v.last=`${cr(amount)}? That's insulting. (−1 Patience)`;log(`Offered ${cr(amount)}, below what they'll take. Patience ${v.patience}.`,"Shop")}
+  if(S.sellerVisit&&(S.sellerVisit.patience<=0||S.sellerVisit.round>=3))sellerLeaves(S.sellerVisit.patience<=0?"out of patience":"no deal after 3 rounds");
+  commit();render();
+}
+function natural20(){const v=S.sellerVisit;if(!v||!S.cards["natural-20"])return;if(S.daily?.nat20===S.date){toast("Natural 20 is spent for today");return}
+  S.daily=S.daily||{};S.daily.nat20=S.date;act(haggleMins(),()=>{});buyFromSeller(v.floor,"Natural 20: closed at their floor");commit();render()}
+function consignIntake(){
+  const v=S.sellerVisit;if(!v)return;if(S.consignments.length>=SEB.consignSlots()){toast("All consignment slots are full");return}
+  act(cfg().shop.intakeMin,()=>{});const id=newCopyId(),sp=cfg().shop;
+  S.copies[id]={itemId:v.itemId,condition:v.condition,appraised:true,hot:false,hotUntil:null,origin:"consigned",consignor:`Consignor #${v.id}`,place:"consign"};catalogGain(v.itemId);
+  const days=1+Math.floor(rng("consignDays")*7);S.consignments.push({copyId:id,sellsOn:addDays(S.date,days),returnOn:addDays(S.date,sp.consignReturnDays),price:shelfPrice(S.copies[id])});
+  log(`Took ${itemDef(v.itemId).name} (${v.condition}) on consignment at ${cr(shelfPrice(S.copies[id]))}; she keeps ${sp.consignCut}% when it sells.`,"Shop");
+  S.sellerVisit=null;commit();render();
+}
+/* ---------------- Blind Lots ---------------- */
+const LOT={Common:{price:250,n:[3,4],r:[70,25,5,0]},Estate:{price:900,n:[4,5],r:[40,40,18,2]},Vault:{price:3000,n:[5,6],r:[15,40,35,10]}};
+function rollBlindLots(){
+  const n=2+cardVal("blindLots"),s=Math.min(5,S.cards["estate-sale-insider"]?.rank||0);
+  const w={Common:Math.max(0,60-10*s),Estate:30+7*s,Vault:10+3*s};
+  S.blindLots=[];for(let i=0;i<n;i++){const tier=weightedPick(w,"lot");S.blindLots.push({id:`lot${Date.now().toString(36)}${i}`,tier,price:LOT[tier].price})}
+  S.blindLotsRolled=S.date;return S.blindLots;
+}
+function buyLot(id){
+  const lot=S.blindLots.find(l=>l.id===id);if(!lot)return;const L=LOT[lot.tier];
+  if(S.money.business<lot.price){toast(`Needs ${cr(lot.price)}`);return}
+  if(vaultCap()-placeCount("vault")<L.n[1]){toast(`Needs room for ${L.n[1]} in the Vault`);return}
+  if(!confirm(`Buy a ${lot.tier} Lot sight unseen for ${cr(lot.price)}?`))return;
+  money("business",-lot.price,`${lot.tier} Blind Lot`,"expense");S.blindLots=S.blindLots.filter(l=>l.id!==id);
+  const n=L.n[0]+Math.floor(rng("lotN")*(L.n[1]-L.n[0]+1)),pool=ICAT.items.filter(i=>!i.vehicle&&!i.retired),got=[];
+  for(let i=0;i<n;i++){const r=weightedPick({C:L.r[0],U:L.r[1],R:L.r[2],M:L.r[3]},"lotR");const c=pool.filter(x=>x.rarity===r);const it=c[Math.floor(rng("lotI")*c.length)];
+    const cid=newCopyId();S.copies[cid]={itemId:it.id,condition:rollCondition("cond"),appraised:false,hot:false,hotUntil:null,origin:"lot",from:{date:S.date,lot:lot.tier},place:"vault"};catalogGain(it.id);got.push(it)}
+  addXP("COOL",5,"Blind Lot");
+  log(`Opened a ${lot.tier} Blind Lot: ${got.map(g=>g.name).join(", ")}. Clean, into the Vault, condition unknown until appraised.`,"Shop");
+  commit();UI.modal={type:"lot",tier:lot.tier,got:got.map(g=>g.id)};render();
+}
+/* ---------------- planes: reputation, demand, ads ---------------- */
+function repLevelUp(p){while((p.repXp||0)>=10*((p.rep||0)+1)){p.repXp-=10*((p.rep||0)+1);p.rep=(p.rep||0)+1;log(`FinderKeepers' Reputation on ${p.name} rose to ${p.rep}.`,"Shop")}}
+function adToday(p){if(isBurned(p))return 0;return (p.adQueue||[]).filter(a=>a.from<=S.date&&a.until>S.date).reduce((s,a)=>s+a.total/a.days,0)}
+function planeDemand(p){
+  const home=(S.location.travel?S.location.travel.from:S.location.planeId)===p.id,sp=cfg().shop;
+  const base=home?sp.baseDemand:0,ret=(p.returning||0)*0.05*(1+cardVal("returning%")/100),rep=(p.rep||0)*0.25,ads=adToday(p),mem=home?S.members.count*0.1:0;
+  return {base,ret,rep,ads,mem,total:base+ret+rep+ads+mem};
+}
+function startAd(planeId,kind){
+  const p=S.planes.find(x=>x.id===planeId),A=ADS[kind];if(!p?.permit){toast("Ads need a selling permit there");return}
+  if(S.money.business<A.cost){toast(`Needs ${cr(A.cost)}`);return}
+  money("business",-A.cost,`${A.name} on ${p.name}`,"expense");p.adQueue=(p.adQueue||[]).filter(a=>a.until>S.date);
+  p.adQueue.push({kind,from:S.date,until:addDays(S.date,A.days),days:A.days,total:A.customers});
+  log(`Ran ${A.name} on ${p.name}: about ${A.customers} new customers over ${plural(A.days,"day")}.`,"Shop");commit();render();
+}
+const ADS={flyers:{name:"Flyers",days:1,cost:2,customers:3},classifieds:{name:"Classifieds",days:3,cost:5,customers:10},listing:{name:"Planar listing",days:3,cost:15,customers:30},showcase:{name:"Estate showcase",days:7,cost:40,customers:100},clearance:{name:"Grand clearance",days:7,cost:100,customers:300}};
+/* ---------------- buyers and orders ---------------- */
+const BUDGET={Low:{w:60,n:[1,1],max:"U"},Middle:{w:30,n:[1,2],max:"R"},High:{w:10,n:[2,4],max:"R"}};
+function newOrder(p,member,newCust){
+  const budget=weightedPick({Low:60,Middle:30,High:10},"budget"),B=BUDGET[budget];
+  const okR=RORD.slice(0,RORD.indexOf(B.max)+1);
+  const ord=Object.keys(S.catalog).filter(id=>S.catalog[id].orderable&&itemDef(id)&&okR.includes(itemDef(id).rarity));
+  if(!ord.length)return null;
+  const n=B.n[0]+Math.floor(rng("ordN")*(B.n[1]-B.n[0]+1)),items=[];
+  for(let i=0;i<n;i++)items.push({itemId:ord[Math.floor(rng("ordI")*ord.length)],status:"waiting",copyId:null});
+  const o={id:++shopBits().orderSeq,planeId:p.id,budget,items,placed:S.date,placedAt:S.time,member,newCust,backorderUntil:addDays(S.date,member?cfg().shop.backorderMember:cfg().shop.backorderDays)};
+  S.orders.push(o);reserveFor(o);
+  return o;
+}
+/** Reserve shelf copies for an order. Non-members can't take a listing on its first day (first look). */
+function reserveFor(o){
+  for(const it of o.items){if(it.status!=="waiting")continue;
+    const c=Object.entries(S.copies).find(([,x])=>x.place==="shelf"&&!x.reservedFor&&x.itemId===it.itemId&&(o.member||x.listedOn!==S.date));
+    if(c){it.status="reserved";it.copyId=c[0];c[1].reservedFor=o.id}}
+}
+function fillBackorders(itemId){for(const o of [...S.orders].sort((a,b)=>(b.member-a.member)||(a.id-b.id)))if(o.items.some(i=>i.itemId===itemId&&i.status==="waiting"))reserveFor(o)}
+const orderReady=o=>o.items.every(i=>i.status==="reserved");
+function packOrder(id){
+  const o=S.orders.find(x=>x.id===id);if(!o||!orderReady(o))return;if(!hasCar("mail")){toast("Packing needs the Mail Car");return}if(!aboard()){toast("She packs orders aboard");return}
+  act(cfg().shop.packMin,()=>{});const p=S.planes.find(x=>x.id===o.planeId);let total=0;
+  for(const it of o.items){const c=S.copies[it.copyId];const price=shelfPrice(c);total+=price;c.place="sold";c.soldFor=price;c.soldOn=S.date;c.reservedFor=null;
+    const e=S.catalog[c.itemId];if(e){e.lifetimeSold++;e.lifetimeRevenue=r2(e.lifetimeRevenue+price)}
+    delete S.copies[it.copyId];it.status="shipped"}
+  recordSale(total,`Order #${o.id} (${o.budget}${o.member?", Golden Ticket":""}) to ${p.name}`,p.id);
+  if(!o.member&&cfg().shop.shipping>0)money("business",cfg().shop.shipping,`Shipping, order #${o.id}`,"revenue");
+  p.repXp=(p.repXp||0)+total/100;repLevelUp(p);
+  if(o.newCust)p.returning=(p.returning||0)+1;
+  if(o.member){addXP("COOL",5,"Golden Ticket order");if(rng("cant")<cardVal("orderIntelChance")/100){S.seb.intel++;log("Thieves' Cant: a regular let slip a floor plan. +1 Intel.","Shop")}}
+  else{const j={High:30,Middle:5,Low:0}[o.budget];if(j&&S.members.count<S.members.cap&&rng("join")<j/100){S.members.count++;log(`A ${o.budget}-budget buyer on ${p.name} took a Golden Ticket. Members: ${S.members.count}/${S.members.cap}.`,"Shop")}}
+  S.orders=S.orders.filter(x=>x.id!==o.id);
+  log(`Packed order #${o.id} for ${p.name} (${cr(total)}). Les Chauves took it from there.`,"Shop");
+  commit();render();
+}
+function customOrder(itemId,member){const p=cur();const o={id:++shopBits().orderSeq,planeId:p.id,budget:"Custom",items:[{itemId,status:"waiting",copyId:null}],placed:S.date,placedAt:S.time,member,newCust:false,custom:true,backorderUntil:addDays(S.date,member?cfg().shop.backorderMember:cfg().shop.backorderDays)};
+  S.orders.push(o);reserveFor(o);log(`Custom order #${o.id}: ${itemDef(itemId).name}${member?" (Golden Ticket)":""}, wanted by ${fmtShort(o.backorderUntil)}.`,"Shop")}
+/** Shop Cycle: a seller may walk in (if she's aboard); buyers order from every permitted plane. */
+function shopCycleRun(t){
+  const ev={seller:false,orders:0};
+  if(aboard()&&!S.sellerVisit&&rng("seller")<cfg().shop.sellerPct/100){sellerArrives();ev.seller=true}
+  for(const p of S.planes.filter(x=>x.permit&&x.discovered&&!isBurned(x))){
+    const d=planeDemand(p);if(d.total<=0)continue;const n=rollCount(d.total/36,"buyers");
+    for(let i=0;i<n;i++){const member=rng("mem")<d.mem/d.total,newCust=!member&&rng("new")<(d.base+d.rep+d.ads)/Math.max(0.001,d.total-d.mem);if(newOrder(p,member,newCust))ev.orders++}}
+  if(ev.orders)log(`${plural(ev.orders,"new order")} came in.`,"Shop",t);
+  return ev;
+}
+
+function sellerPanel(){
+  const v=S.sellerVisit;
+  if(!aboard())return `<p class="empty">She's out at a stop. Sellers only walk in while she's aboard.</p>`;
+  if(!v)return `<p class="empty">Nobody at the counter. ${S.open?`Each Shop Cycle has a ${cfg().shop.sellerPct}% chance a seller walks in.`:"The shop is closed."}</p>`;
+  const d=itemDef(v.itemId),fh=floorHint(),late=Math.max(0,v.leaves-S.time);
+  return `<div class="seller"><div class="row"><div style="font-size:26px">${itemIcon(v.itemId)}</div><div><b class="serif" style="font-size:17px;color:var(--gold2)">${esc(d.name)}</b> <span class="tag">${RAR[d.rarity]}</span><div class="tiny muted"><i>${esc(d.flavor)}</i></div></div></div>
+   <dl class="kv small" style="margin-top:8px"><dt>Value</dt><dd>${v.appraised?`<b>${cr(v.value)}</b> (${v.condition})`:`somewhere around ${cr(v.estimate[0])}–${cr(v.estimate[1])} <button class="btn small ghost" data-act="sAppraise">Appraise · ${fmtDur(appraiseMins())}</button>`}</dd>
+    ${v.wantsConsign?`<dt>Wants</dt><dd>Consignment: she sells it and keeps ${cfg().shop.consignCut}%.</dd>`:`<dt>Asking</dt><dd><b>${cr(v.ask)}</b></dd>${fh?`<dt>Floor</dt><dd>${fh[0]===fh[1]?cr(fh[0]):`${cr(fh[0])}–${cr(fh[1])}`} <span class="tiny muted">(Read the Room)</span></dd>`:""}
+    <dt>Patience</dt><dd>${"●".repeat(Math.max(0,v.patience))}${"○".repeat(Math.max(0,3+cardVal("patience")-v.patience))} · round ${v.round+1} of 3</dd>`}
+    <dt>Waits</dt><dd>${late?`about ${fmtDur(late)} more`:"leaving"}</dd></dl>
+   ${v.last?`<p class="small" style="color:var(--amber)">${esc(v.last)}</p>`:""}
+   ${v.wantsConsign?`<div class="row"><button class="btn small" data-act="consign" ${S.consignments.length>=SEB.consignSlots()?"disabled":""}>Take it on consignment · ${fmtDur(cfg().shop.intakeMin)}</button><button class="btn small ghost" data-act="sDecline">Turn them away</button></div>`
+    :`<div class="row"><input id="offer" type="number" min="1" step="any" value="${Math.round(v.ask*0.6)}" style="width:110px"><button class="btn small" data-act="offer">Offer · ${fmtDur(haggleMins())}</button><button class="btn small ghost" data-act="payAsk">Pay the ask</button>
+     ${S.cards["natural-20"]?`<button class="btn small ghost" data-act="nat20" ${S.daily?.nat20===S.date?"disabled":""}>Natural 20</button>`:""}<button class="btn small ghost" data-act="sDecline">Turn them away</button></div>
+     <p class="tiny muted">At or above the ask: a deal. Between their floor and the ask: maybe, better the closer you get. Below the floor costs a Patience. Three rounds.</p>`}</div>`;
+}
+function comptoirView(){
+  const lots=S.blindLots||[];
+  return `<div class="grid g2" style="margin-top:14px">
+   <div class="panel"><h3>Le Comptoir <span class="meta">${S.open?"open":"closed"} · ${plural(S.cyclesToday||0,"Shop Cycle")} today</span></h3>
+    <button class="btn ${S.open?"on":""}" data-act="open">${S.open?"Close the shop":"Open the shop"}</button>
+    <h4 class="serif" style="margin-top:12px">At the counter</h4>${sellerPanel()}</div>
+   <div class="panel"><h3>Consignment <span class="meta">${S.consignments.length} / ${SEB.consignSlots()} slots</span></h3>
+    ${S.consignments.length?`<table>${S.consignments.map(k=>{const c=S.copies[k.copyId];return `<tr><td>${itemIcon(c.itemId)} ${esc(itemDef(c.itemId).name)} <span class="tiny muted">${c.condition}</span></td><td>${cr(k.price)}</td><td class="small">sells by ${fmtShort(k.sellsOn)}</td></tr>`}).join("")}</table>`:`<p class="empty">Nothing on consignment.</p>`}
+    <p class="tiny muted">She pays nothing up front, sells it in 1–7 days and keeps ${cfg().shop.consignCut}% (COOL XP 3). Unsold after ${cfg().shop.consignReturnDays} days, it goes back.</p></div>
+   <div class="panel"><h3>Blind Lots <span class="meta">this week</span></h3>
+    ${lots.length?`<table>${lots.map(l=>`<tr><td><b>${l.tier} Lot</b><div class="tiny muted">${LOT[l.tier].n[0]}–${LOT[l.tier].n[1]} items, sight unseen</div></td><td>${cr(l.price)}</td><td><button class="btn small" data-act="buyLot" data-id="${l.id}">Buy</button></td></tr>`).join("")}</table>`:`<p class="empty">None left this week. New lots arrive with the weekly refresh.</p>`}
+    <p class="tiny muted">Unclaimed freight and crates nobody wanted to open. Clean goods straight to the Vault; condition hidden until appraised. Unbought lots are gone at the next weekly refresh.</p></div>
+   <div class="panel"><h3>La Cachette <span class="meta">${placeCount("cachette")} / ${cachetteSlots()}</span></h3>
+    <p class="small">The floor safe under the counter rug. See the Stock tab for what's cooling.</p>
+    <h4 class="serif">Jeff</h4><p class="small">${S.jeffAboard?"At the counter as Junior Appraiser: appraisals take half the time.":"On Krakoa. Bring him aboard from Story controls."}</p></div></div>`;
+}
+function ordersView(){
+  const os=[...S.orders].sort((a,b)=>(b.member-a.member)||(orderReady(b)-orderReady(a))||(a.id-b.id));
+  const p=cur(),d=planeDemand(p);
+  return `<div class="grid g2" style="margin-top:14px">
+   <div class="panel" style="grid-column:1/-1"><h3>Orders <span class="meta">${os.filter(orderReady).length} ready · ${os.filter(o=>!orderReady(o)).length} waiting</span></h3>
+    ${os.length?`<table><tr><th>#</th><th>Buyer</th><th>Items</th><th>Due</th><th></th></tr>${os.map(o=>`<tr><td>${o.id}</td><td class="small">${esc(planeName(o.planeId))}<div class="tiny muted">${o.budget}${o.member?' · <span class="tag ok">Golden Ticket</span>':""}${o.newCust?" · new":""}</div></td>
+      <td class="small">${o.items.map(i=>`${esc(itemDef(i.itemId)?.name||i.itemId)} ${i.status==="reserved"?`<span class="tag ok">${cr(shelfPrice(S.copies[i.copyId]))}</span>`:Object.values(S.copies).some(x=>x.place==="shelf"&&!x.reservedFor&&x.itemId===i.itemId)?'<span class="tag">first look: members only today</span>':'<span class="tag warn">backorder</span>'}`).join("<br>")}</td>
+      <td class="small">${orderReady(o)?"ready":fmtShort(o.backorderUntil)}</td><td>${orderReady(o)?`<button class="btn small" data-act="pack" data-id="${o.id}" ${aboard()&&hasCar("mail")?"":"disabled"}>Pack · ${fmtDur(cfg().shop.packMin)}</button>`:""}</td></tr>`).join("")}</table>`:`<p class="empty">No orders. Buyers order from the catalog's orderable items on every plane where she holds a selling permit, while the shop is open.</p>`}
+    <p class="tiny muted">Golden Ticket orders pack first, ship free and wait ${cfg().shop.backorderMember} days on backorder (others ${cfg().shop.backorderDays}). A backorder that runs out cancels; only the sale is lost.</p></div>
+   <div class="panel"><h3>Demand on ${esc(p.name)} <span class="meta">${p.permit?"":"no permit"}</span></h3>
+    <dl class="kv small"><dt>Base</dt><dd>${d.base} a day</dd><dt>Returning</dt><dd>${p.returning||0} customers → ${r2(d.ret)} a day</dd><dt>Reputation</dt><dd>level ${p.rep||0} → ${r2(d.rep)} a day</dd><dt>Ads</dt><dd>${r2(d.ads)} a day</dd><dt>Golden Ticket</dt><dd>${S.members.count} members → ${r2(d.mem)} a day</dd><dt>Total</dt><dd><b>${r2(d.total)}</b> orders a day (÷36 per Shop Cycle)</dd></dl></div>
+   <div class="panel"><h3>Golden Ticket <span class="meta">${S.members.count} / ${S.members.cap}</span></h3>
+    <div class="ticket"><span>L'Express Fantôme</span><b>GOLDEN TICKET</b><i></i></div>
+    <p class="small">50 Cr a month each, billed at month close. Priority, ${cfg().shop.backorderMember}-day backorders, free shipping, a first look at new listings, and Le Salon Doré. After a fulfilled order, High-budget buyers join on 30%, Middle on 5%.</p></div></div>`;
+}
+function adsPanel(){
+  const pl=S.planes.filter(p=>p.discovered&&p.permit);
+  return `<div class="panel"><h3>Ads</h3>
+   <div class="row"><select id="adPlane">${pl.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select><select id="adKind">${Object.entries(ADS).map(([k,a])=>`<option value="${k}">${a.name}: ${a.customers} customers over ${plural(a.days,"day")} · ${cr(a.cost)}</option>`).join("")}</select><button class="btn small" data-act="ad">Run</button></div>
+   ${pl.some(p=>(p.adQueue||[]).some(a=>a.until>S.date))?`<table class="small" style="margin-top:8px">${pl.flatMap(p=>(p.adQueue||[]).filter(a=>a.until>S.date).map(a=>`<tr><td>${esc(p.name)}</td><td>${ADS[a.kind].name}</td><td>until ${fmtShort(a.until)}${isBurned(p)?' <span class="tag bad">paused</span>':""}</td></tr>`)).join("")}</table>`:`<p class="empty">No campaigns running.</p>`}
+   <p class="tiny muted">New customers arrive spread across the campaign. A Burned plane pauses its ads.</p></div>`;
+}
+function stockActions(id,c){
+  const b=[];if(c.crate)return "";
+  if(!c.appraised)b.push(`<button class="btn small ghost" data-act="appraise" data-id="${id}" ${aboard()?"":"disabled"}>Appraise</button>`);
+  if(c.appraised&&CONDS.indexOf(c.condition)<2&&hasCar("atelier"))b.push(`<button class="btn small ghost" data-act="repair" data-id="${id}">Repair</button>`);
+  if(c.place==="vault"&&c.appraised&&!c.hot)b.push(`<button class="btn small" data-act="list" data-id="${id}">List · ${cr(shelfPrice(c))}</button>`);
+  if(c.place==="shelf")b.push(c.reservedFor?`<span class="tag ok">order #${c.reservedFor}</span>`:`<button class="btn small ghost" data-act="unlist" data-id="${id}">Unlist</button>`);
+  return b.join(" ");
+}
+
+/* ================================================================
    NEW GAME
    ================================================================ */
 function newGame(startDate){
@@ -1287,7 +1546,7 @@ function newGame(startDate){
   log("Her moms' 150,000 Cr gift and 130,000 Cr investment (260 Passive Investment Certificates, 195,000 Cr cap) paid for the Locomotive, Le Comptoir, the Vault Car and the Mail Car: 265,000 Cr. 15,000 Cr is left in the Business Treasury.","Money");
   log("Les Chauves report for duty: three bats and Éclair, the engineer. La Cachette, the floor safe under Le Comptoir, has room for 4 hot pieces.","Train");
   log(`The train is on ${planeName(S.location.planeId)}, her home plane. Her Krakoan registration covers the permit here.`,"Train");
-  rollStops(S.location.planeId);
+  rollStops(S.location.planeId);rollBlindLots();
   commit();UI.tab="map";lsSet(LS.tab,"map");render();
 }
 
@@ -1297,7 +1556,7 @@ function newGame(startDate){
 const TABS=[["map","Station map"],["seb","Seb"],["stop","Stop"],["comptoir","Le Comptoir"],["stock","Stock"],["orders","Orders"],["guild","Guild"],["cards","Cards"],["train","Train"],["ledger","Ledger"],["settings","Settings"]];
 function go(t){UI.tab=t;lsSet(LS.tab,t);render();scrollTo(0,0)}
 const choosing=()=>S&&(!S.seb.className||UI.clsReplay);
-function render(){renderTop();$("#app").innerHTML=S?(choosing()?classView():(VIEWS[UI.tab]||VIEWS.map)()):(UI.tab==="settings"?VIEWS.settings():startView());renderModal();renderFoot();if(S&&UI.pick&&(UI.tab==="stop"||UI.tab==="stock"))mountPick();else if(lockCtl){lockCtl.destroy();lockCtl=null}}
+function render(){if(UI.sellerToast){UI.sellerToast=false;setTimeout(()=>toast("A seller walked into Le Comptoir"),0)}if(UI.orderToast){const n=UI.orderToast;UI.orderToast=0;setTimeout(()=>toast(`${plural(n,"new order")}`),0)}renderTop();$("#app").innerHTML=S?(choosing()?classView():(VIEWS[UI.tab]||VIEWS.map)()):(UI.tab==="settings"?VIEWS.settings():startView());renderModal();renderFoot();if(S&&UI.pick&&(UI.tab==="stop"||UI.tab==="stock"))mountPick();else if(lockCtl){lockCtl.destroy();lockCtl=null}}
 function renderTop(){
   const dot=`<button id="syncDot" class="sync ${syncState}" title="${esc(syncMsg)}" aria-label="Sync status: ${esc(syncMsg)}"></button>`;
   if(choosing()){$("#top").innerHTML=`<div class="row"><div class="brand">${CREST}<b>FinderKeepers</b>${dot}</div></div>`;return}
@@ -1309,6 +1568,7 @@ function renderTop(){
     <span class="chip ${late?"late":""}" title="${late?"Past 12 hours awake: every action takes 1.5× as long":"Awake "+fmtDur(awakeMins())}"><b>${fmtShort(S.date)}</b> ${fmtTime(S.time)}${late?" · late":""}</span>
     <button class="btn small ${S.open?"on":"ghost"}" data-act="open" title="Le Comptoir">${S.open?"Open":"Closed"}</button>
     <button class="btn small" data-act="endDay">End Day</button>
+    ${S.sellerVisit?`<span class="chip" data-tab="comptoir" style="cursor:pointer;border-color:var(--amber)">Seller waiting</span>`:""}${S.orders.some(orderReady)?`<span class="chip" data-tab="orders" style="cursor:pointer">${S.orders.filter(orderReady).length} to pack</span>`:""}
     ${S.location.travel?`<span class="chip" title="Under way">→ <b>${esc(planeName(S.location.travel.to))}</b> ${fmtDur(S.location.travel.left)}</span>`:""}
     <span class="chip" title="${esc(p.name)} Heat">Heat <b>${hv(p)}</b> <span class="tag ${isBurned(p)?"bad":bc}">${isBurned(p)?"Burned":band}</span></span>
     <span style="flex:1"></span>
@@ -1400,7 +1660,8 @@ const VIEWS={
  },
  stop(){return stopViewHtml()},
  stock(){return stockViewHtml()},
- orders(){return `<div class="panel" style="margin-top:14px"><h3>Orders</h3><p class="empty">No orders.</p>${soon(6,"buyers from Low / Middle / High budgets, packing (20 min), backorders (7 days, 14 for members), the Golden Ticket.")}</div>`},
+ comptoir(){return comptoirView()},
+ orders(){return ordersView()},
  guild(){return `<div class="panel" style="margin-top:14px"><h3>Thieves Guild <span class="meta">${plural(S.guild.slots,"crew slot")}</span></h3><p class="small">${hasCar("guild")?"The Guild Car is ready.":"The guild needs the Guild Car (45,000 Cr, 14 days)."}</p>${soon(7,"weekly recruits with codenames, crews, set-and-forget heists.")}</div>`},
  cards(){
   const groups={};S.packs.forEach((p,i)=>{const k=p.type+(p.rareGuaranteed?"|R":"");(groups[k]=groups[k]||[]).push(i)});
@@ -1465,6 +1726,7 @@ const VIEWS={
    <div class="panel"><h3>Investors</h3>
     <table><tr><th>Name</th><th>Certificates</th><th>Paid</th><th>Cap</th></tr>${S.investors.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.certificates} (${cr(i.invested)})</td><td>${cr(i.paid)}</td><td>${cr(i.cap)}</td></tr>`).join("")}</table>
     <p class="tiny muted">15% of positive monthly profit, split by certificates, until the cap. Nothing in a loss month.</p></div>
+   ${adsPanel()}
    <div class="panel"><h3>Month reports</h3>${S.monthReports.length?`<table><tr><th>Month</th><th>Revenue</th><th>Expenses</th><th>Profit</th><th>Investors</th></tr>${S.monthReports.slice().reverse().map(r=>`<tr><td>${fmtMonth(r.month)}</td><td>${cr(r.revenue)}</td><td>${cr(r.expense)}</td><td>${cr(r.profit)}</td><td>${cr(r.investors)}</td></tr>`).join("")}</table>`:`<p class="empty">The first month closes after its last day.</p>`}</div>
    <div class="panel"><h3>Export a day</h3>
     <div class="row"><select id="exDay">${days.map(d=>`<option value="${d}" ${d===ed?"selected":""}>${fmtDate(d)}${S.processedDates.includes(d)?"":" (today)"}</option>`).join("")}</select>
@@ -1501,6 +1763,10 @@ const VIEWS={
     <div class="row"><select id="gpType">${PACKS.map(p=>`<option>${p}</option>`).join("")}</select><label class="small"><input type="checkbox" id="gpRare"> Rare guaranteed</label><input id="gpWhy" placeholder="Why (optional)" style="flex:1;min-width:120px"><button class="btn small" data-act="grantPack">Grant</button></div>
     <label class="f" style="margin-top:10px">Record a sale (story; Krakoa's 5% and COOL XP apply)</label>
     <div class="row"><input id="ssAmt" type="number" min="1" step="any" placeholder="Cr" style="width:100px"><input id="ssWhy" placeholder="What sold" style="flex:1;min-width:120px"><button class="btn small" data-act="storySale">Record</button></div>
+    <label class="f" style="margin-top:10px">Custom order (a client asks for something; it works like a backorder)</label>
+    <div class="row"><select id="coItem">${ICAT.items.filter(i=>!i.vehicle).map(i=>`<option value="${i.id}">${esc(i.name)} (${RAR[i.rarity]})</option>`).join("")}</select><label class="small"><input type="checkbox" id="coMember"> Golden Ticket</label><button class="btn small" data-act="customOrder">Add</button></div>
+    <label class="f" style="margin-top:10px">Golden Ticket members (story)</label>
+    <div class="row"><input id="memN" type="number" min="0" value="${S.members.count}" style="width:80px"><button class="btn small" data-act="members">Set</button></div>
     <label class="f" style="margin-top:10px">Free permit (good relations)</label>
     <div class="row"><select id="fpPlane">${S.planes.filter(p=>p.discovered&&!p.permit).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")||"<option value=''>No charted plane without a permit</option>"}</select><button class="btn small" data-act="freePermit">Grant</button></div>
     <label class="f" style="margin-top:10px">Personal money (gifts, story income)</label>
@@ -1538,6 +1804,7 @@ function renderModal(){
      :`<dl class="kv small"><dt>Security</dt><dd>${d.security.min}–${d.security.max}</dd><dt>Locks</dt><dd>${d.lockTypes.join(", ")}</dd><dt>Loot</dt><dd>${Object.entries(d.tagWeights).map(([k,w])=>`${k} ${w}`).join(", ")}</dd><dt>Targets</dt><dd>${o?o.rank+1:2} at ${o?`rank ${o.rank}`:"rank 1"} (rank 1: 2, +1 per rank)</dd></dl>`}
     <p class="small muted"><i>${esc(d.flavor||"")}</i></p>
     ${o?`<p class="small">Rank ${o.rank} / ${d.maxRank||5}${o.found?` · found ${fmtShort(o.found)}`:""}</p>${o.rank<(d.maxRank||5)?`<button class="btn small" data-act="rankUp" data-id="${esc(m.id)}" ${S.seb.intel<rankCost(m.id)?"disabled":""}>Rank up · ${rankCost(m.id)} Intel</button>`:""}`:`<p class="small muted">Not found yet.</p>`}</div></div>`}}
+  if(m.type==="lot"){h=`<button class="btn ghost small x" data-act="close">Close</button><h2>${esc(m.tier)} Lot</h2><div class="loot">${m.got.map(id=>{const d=itemDef(id);return `<div class="lit ${RCLS[d.rarity]}" style="cursor:default">${itemIcon(id)}<b>${esc(d.name)}</b><span class="tiny muted">${RAR[d.rarity]} · ${cr(baseWithLore(id))} base</span></div>`}).join("")}</div><p class="small muted">Into the Vault, clean. Appraise them to learn their condition.</p>`}
   if(m.type==="crate"){h=`<button class="btn ghost small x" data-act="close">Nice</button><h2>Sealed Crate opened</h2><ul>${m.got.map(g=>`<li>${esc(g)}</li>`).join("")}</ul><p class="small muted">They're hot. Each one takes a cooling spot as it frees up.</p>`}
   if(m.type==="md"){h=`<button class="btn ghost small x" data-act="close">Close</button><h2>${esc(m.title)}</h2><textarea id="mdText" readonly>${esc(m.text)}</textarea>
     <div class="row" style="margin-top:8px"><button class="btn" data-act="copyMd">Copy</button><button class="btn ghost" data-act="dlMd">Download .md</button></div>`}
@@ -1589,6 +1856,21 @@ document.addEventListener("click",async ev=>{
     case "sound":LockAudio.on=!LockAudio.on;lsSet("fk.sound",LockAudio.on);LockAudio.init();a.textContent=LockAudio.on?"Sound on":"Sound off";break;
     case "openCrate":openCrate(a.dataset.id);break;
     case "unload":unloadPack();commit();render();break;
+    case "appraise":appraise(a.dataset.id);break;
+    case "repair":repair(a.dataset.id);break;
+    case "list":listCopy(a.dataset.id);break;
+    case "unlist":unlistCopy(a.dataset.id);break;
+    case "sAppraise":appraiseSeller();break;
+    case "offer":makeOffer(+$("#offer").value);break;
+    case "payAsk":{const v=S.sellerVisit;if(v){act(haggleMins(),()=>{});buyFromSeller(v.ask,"paid the ask");commit();render()}break}
+    case "nat20":natural20();break;
+    case "sDecline":sellerLeaves("turned away");commit();render();break;
+    case "consign":consignIntake();break;
+    case "buyLot":buyLot(a.dataset.id);break;
+    case "pack":packOrder(+a.dataset.id);break;
+    case "ad":startAd($("#adPlane").value,$("#adKind").value);break;
+    case "customOrder":customOrder($("#coItem").value,$("#coMember").checked);commit();render();toast("Custom order added");break;
+    case "members":{const n=Math.max(0,Math.round(+$("#memN").value));S.members.count=n;log(`Golden Ticket members set to ${n}.`,"Story");commit();render();break}
     case "hopNew":{const id=$("#newPlane")?.value;if(id)hop(id);break}
     case "waitArrive":{const tr=S.location.travel;if(tr){wait(tr.left);commit();render()}break}
     case "permit":buyPermit(a.dataset.id);break;
@@ -1622,6 +1904,7 @@ document.addEventListener("click",async ev=>{
 document.addEventListener("mouseover",ev=>{const h=ev.target.closest?.("[data-hover]");if(h&&UI.cls&&h.dataset.hover!==UI.cls.last){UI.cls.last=h.dataset.hover;classHover(h.dataset.hover)}});
 document.addEventListener("focusin",ev=>{const h=ev.target.closest?.("[data-hover]");if(h&&UI.cls&&h.dataset.hover!==UI.cls.last){UI.cls.last=h.dataset.hover;classHover(h.dataset.hover)}});
 document.addEventListener("change",ev=>{
+  if(ev.target.dataset?.orderable){const e=S.catalog[ev.target.dataset.orderable];if(e){e.orderable=ev.target.checked;commit();setTimeout(render,0)}return}
   if(ev.target.id==="cfPack"){UI.cf.pack=ev.target.value;setTimeout(render,0);return}
   if(ev.target.id==="cfOwn"){UI.cf.own=ev.target.value;setTimeout(render,0);return}
   if(ev.target.id==="jMonth"){UI.jMonth=ev.target.value;setTimeout(render,0);return}
