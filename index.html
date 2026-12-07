@@ -142,6 +142,7 @@ label.f{display:block;font-size:12.5px;color:var(--muted);margin:6px 0 2px}
 footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var(--muted);text-align:center}
 @media (max-width:700px){.journal .e{grid-template-columns:62px 1fr}.journal .c{display:none}.stat{min-width:46px}}
 .dealnote{border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:8px;padding:8px 10px;margin-bottom:10px;background:rgba(0,0,0,.2)}.dealnote.left{border-left-color:var(--red)}.dealnote.bought{border-left-color:var(--teal)}
+.movesel{font-size:11px;padding:2px 4px;margin-top:3px;max-width:150px}
 </style>
 </head>
 <body>
@@ -1284,9 +1285,23 @@ function stopViewHtml(){
     ${UI.pick&&!UI.pick.crate?"":""}</div>
    ${UI.pick&&!UI.pick.crate?packView(true):""}</div>`;
 }
-function stockRow(id,c){const d=itemDef(c.itemId);const acts=stockActions(id,c);
+const STORE={cachette:"La Cachette",hold:"the Hold",vault:"the Vault"};
+const storeCap=pl=>pl==="cachette"?cachetteSlots():pl==="hold"?holdCap():vaultCap();
+function moveCopy(id,to){
+  const c=S.copies[id];if(!c||!STORE[c.place]||!STORE[to]||c.place===to)return;
+  if(!aboard()){toast("She moves stock aboard the train");return}
+  if(to==="hold"&&!hasCar("hold")){toast("The Hold isn't built yet");return}
+  if(placeCount(to)>=storeCap(to)){toast(`${STORE[to][0].toUpperCase()+STORE[to].slice(1)} is full`);return}
+  const from=c.place;c.place=to;log(`Moved ${c.crate?`a ${c.crate.tag} Sealed Crate`:itemDef(c.itemId).name} from ${STORE[from]} to ${STORE[to]}${c.hot?` (${c.heat}% hot, ${inSpot(c)?"cooling":"waiting"})`:""}.`,"Stock");commit();render();
+}
+function moveButtons(id,c){
+  if(!STORE[c.place]||!aboard())return "";
+  const opts=Object.keys(STORE).filter(pl=>pl!==c.place&&(pl!=="hold"||hasCar("hold")));if(!opts.length)return "";
+  return `<select class="movesel" data-move="${id}" title="Move to another storage space"><option value="">Move to…</option>${opts.map(pl=>`<option value="${pl}" ${placeCount(pl)>=storeCap(pl)?"disabled":""}>${STORE[pl][0].toUpperCase()+STORE[pl].slice(1)} (${placeCount(pl)}/${storeCap(pl)})</option>`).join("")}</select>`;
+}
+function stockRow(id,c){const d=itemDef(c.itemId);const acts=stockActions(id,c)+moveButtons(id,c);
   return `<tr><td>${itemIcon(c.itemId)} <b>${esc(c.crate?`Sealed Crate (${c.crate.tag})`:d.name)}</b> <span class="tag">${RAR[d.rarity]}</span></td>
-   <td class="small">${c.crate?`${c.crate.open}/3 locks`:c.appraised?esc(c.condition):"?"}</td>
+   <td class="small">${c.crate?`${c.crate.open}/${c.crate.lockCount||3} locks`:c.appraised?esc(c.condition):"?"}</td>
    <td class="small">${c.crate?"":c.appraised?cr(trueValue(c)):`~${cr(baseWithLore(c.itemId))}`}</td>
    <td class="small">${c.crate?`<button class="btn small" data-act="openCrate" data-id="${id}" ${S.location.stopId||UI.pick?"disabled":""}>Open</button>`:c.hot?`<span class="heatbar" title="${c.heat}% hot · clean in about ${plural(cleanIn(c),"day")}"><i style="width:${c.heat}%"></i></span> <span class="tag ${inSpot(c)?"warn":"bad"}">${c.heat}% · ${inSpot(c)?"cooling":"waiting"} · ~${fmtShort(addDays(S.date,cleanIn(c)))}</span>`:'<span class="tag ok">cool</span>'}${acts?`<div style="margin-top:3px">${acts}</div>`:""}</td></tr>`}
 function stockViewHtml(){
@@ -1294,7 +1309,7 @@ function stockViewHtml(){
   const box=(n,pl,cap,d)=>{const r=by(pl);return `<div class="panel"><h3>${n} <span class="meta">${r.length}${cap!=null?` / ${cap}`:""}</span></h3><p class="small muted">${d}</p>${r.length?`<table>${r.map(([id,c])=>stockRow(id,c)).join("")}</table>`:`<p class="empty">Empty.</p>`}</div>`};
   return `<div class="grid g2" style="margin-top:14px">
    ${UI.pick?.crate?lockView():""}
-   ${box("La Cachette","cachette",cachetteSlots(),"The floor safe under Le Comptoir. Hot goods cool here.")}
+   ${box("La Cachette","cachette",cachetteSlots(),"The floor safe under Le Comptoir. Hot goods cool here. Use Move to… to shift anything between La Cachette, the Hold and the Vault.")}
    ${box("The Hold","hold",holdCap(),hasCar("hold")?"Hot goods cool here.":"Not built yet. Until it is, only La Cachette cools stolen goods.")}
    ${box("Vault","vault",vaultCap(),"Stock, Sealed Crates, and hot pieces waiting for a cooling spot.")}
    ${S.pack.placed.length&&!S.location.stopId?packView(false):""}
@@ -2027,6 +2042,7 @@ document.addEventListener("click",async ev=>{
     case "dismiss":dismiss(a.dataset.id);break;
     case "heist":{const h=UI.heist;planHeist({ids:h.ids,planeId:$("#hPlane").value,locationId:$("#hLoc").value,size:h.size,vehicle:h.size==="Big"&&h.vehicle});break}
     case "appraise":appraise(a.dataset.id);break;
+    case "moveCopy":moveCopy(a.dataset.id,a.dataset.to);break;
     case "repair":repair(a.dataset.id);break;
     case "list":listCopy(a.dataset.id);break;
     case "unlist":unlistCopy(a.dataset.id);break;
@@ -2080,6 +2096,7 @@ document.addEventListener("change",ev=>{
   if(ev.target.id==="hVeh"){UI.heist.vehicle=ev.target.checked;return}
   if(ev.target.id==="hPlane"||ev.target.id==="hLoc"){UI.heist[ev.target.id==="hPlane"?"planeId":"locationId"]=ev.target.value;return}
   if(ev.target.dataset?.orderable){const e=S.catalog[ev.target.dataset.orderable];if(e){e.orderable=ev.target.checked;commit();setTimeout(render,0)}return}
+  if(ev.target.dataset?.move){const id=ev.target.dataset.move,to=ev.target.value;if(to)setTimeout(()=>moveCopy(id,to),0);return}
   if(ev.target.id==="cfPack"){UI.cf.pack=ev.target.value;setTimeout(render,0);return}
   if(ev.target.id==="cfOwn"){UI.cf.own=ev.target.value;setTimeout(render,0);return}
   if(ev.target.id==="jMonth"){UI.jMonth=ev.target.value;setTimeout(render,0);return}
