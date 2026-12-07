@@ -141,6 +141,7 @@ label.f{display:block;font-size:12.5px;color:var(--muted);margin:6px 0 2px}
 .rail{height:6px;margin:6px 0 2px;background:repeating-linear-gradient(90deg,rgba(214,181,122,.7) 0 2px,transparent 2px 14px),linear-gradient(var(--gold),var(--gold));background-size:auto 100%,100% 2px;background-repeat:repeat,no-repeat;background-position:0 0,0 100%;opacity:.55}
 footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var(--muted);text-align:center}
 @media (max-width:700px){.journal .e{grid-template-columns:62px 1fr}.journal .c{display:none}.stat{min-width:46px}}
+.dealnote{border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:8px;padding:8px 10px;margin-bottom:10px;background:rgba(0,0,0,.2)}.dealnote.left{border-left-color:var(--red)}.dealnote.bought{border-left-color:var(--teal)}
 </style>
 </head>
 <body>
@@ -314,7 +315,7 @@ const DEFAULT_SETTINGS={
  stops:{hiddenPct:25,cratePct:5,restockDays:3,coolSpot:25,coolOther:10,revealIntel:1,crateRarity:[30,40,25,5],lootRarity:{C:[70,25,5,0],U:[50,35,13,2],R:[30,40,25,5],M:[15,35,35,15]},condition:{Damaged:15,Worn:35,Fine:40,Pristine:10}},
  permits:{autoRenew:false},
  guild:{cutPct:20,contractPct:15,caughtPct:10,laidUpPct:25,laidUpDays:3},
- shop:{baseDemand:4,sellerPct:33,consignPct:25,consignCut:30,consignReturnDays:14,sellerWaitMin:60,estimatePct:50,sellerRarity:[60,30,9,1],appraiseMin:15,repairMin:45,haggleMin:10,intakeMin:15,packMin:20,shipping:2,backorderDays:7,backorderMember:14,listMakesOrderable:true},
+ shop:{baseDemand:4,sellerPct:33,consignPct:25,consignCut:30,consignReturnDays:14,sellerWaitMin:60,estimatePct:50,sellerRarity:[60,30,9,1],appraiseMin:15,repairMin:45,haggleMin:10,counterPct:[35,70],intakeMin:15,packMin:20,shipping:2,backorderDays:7,backorderMember:14,listMakesOrderable:true},
  packs:{size:3,pity:10,odds:{C:60,U:30,R:9,M:1},overflow:{C:1,U:2,R:5,M:10},tierBloodline:true}};
 const SETTING_INFO={
  "clock.wakeTime":["Wake time after End Day (minutes after midnight; 480 = 8:00 AM)","[default]"],
@@ -1370,10 +1371,12 @@ function sellerArrives(){
   const est=sp.estimatePct/100,lo=r2(value*(1-est*rng("estLo"))),hi=r2(value*(1+est*rng("estHi")));
   S.sellerVisit={id:++shopBits().sellerSeq,itemId:it.id,condition:cond,value,ask:r2(value*askPct),floor:r2(Math.min(value*floorPct,value*askPct)),patience:3+cardVal("patience"),round:0,
     wantsConsign:rng("consign")<sp.consignPct/100,appraised:false,estimate:[Math.min(lo,value),Math.max(hi,value)],arrived:S.time,leaves:S.time+sp.sellerWaitMin};
+  shopBits().lastDeal=null;
   log(`A seller walked into Le Comptoir with ${it.name} (${RAR[it.rarity]})${S.sellerVisit.wantsConsign?", hoping to consign it":""}.`,"Shop");
   return true;
 }
-function sellerLeaves(why){if(!S.sellerVisit)return;log(`The seller with ${itemDef(S.sellerVisit.itemId).name} left${why?` (${why})`:""}.`,"Shop");S.sellerVisit=null}
+function dealOutcome(kind,text){shopBits().lastDeal={kind,text,date:S.date,time:S.time};toast(text,4500)}
+function sellerLeaves(why){if(!S.sellerVisit)return;const n=itemDef(S.sellerVisit.itemId).name;log(`The seller with ${n} left${why?` (${why})`:""}.`,"Shop");dealOutcome("left",`No deal: the seller left with the ${n}${why?` (${why})`:""}.`);S.sellerVisit=null}
 function haggleMins(){return Math.max(4,cfg().shop.haggleMin-cardVal("haggleMin"))}
 function appraiseSeller(){const v=S.sellerVisit;if(!v||v.appraised)return;act(appraiseMins(),()=>{});v.appraised=true;if(S.jeffAboard)S.jeffWorkedToday=true;log(`Appraised the seller's ${itemDef(v.itemId).name}: ${v.condition}, worth ${cr(v.value)}.`,"Shop");commit();render()}
 function floorHint(){const r=S.cards["read-the-room"]?.rank||0,v=S.sellerVisit;if(!r||!v)return null;if(r>=3)return [v.floor,v.floor];return [r2(v.floor*0.9),r2(v.floor*1.1)]}
@@ -1384,18 +1387,28 @@ function buyFromSeller(price,how){
   const id=newCopyId();S.copies[id]={itemId:v.itemId,condition:v.condition,appraised:v.appraised,hot:false,heat:0,origin:"bought",from:{date:S.date,price},place:"vault"};catalogGain(v.itemId);
   const under=Math.max(0,(v.value-price)/v.value);addXP("COOL",2+Math.floor(under*10),"bought from a seller");
   log(`Bought ${itemDef(v.itemId).name} for ${cr(price)}${how?` (${how})`:""}: ${Math.round(under*100)}% under its value. Clean, into the Vault.`,"Shop");
+  dealOutcome("bought",`Deal: ${itemDef(v.itemId).name} for ${cr(price)}${v.appraised?`, ${Math.round(under*100)}% under its value`:""}. It's in the Vault.`);
   S.sellerVisit=null;return true;
 }
+function sellerCounter(v,amount){
+  const c=cfg().shop.counterPct||[35,70],f=(c[0]+(c[1]-c[0])*rng("counter"))/100;
+  return Math.max(v.floor,Math.ceil(amount+(v.ask-amount)*f));
+}
 function makeOffer(amount){
-  const v=S.sellerVisit;if(!v||v.wantsConsign)return;amount=r2(amount);if(!(amount>0)){toast("Enter an offer");return}
-  act(haggleMins(),()=>{});v.round++;
+  const v=S.sellerVisit;if(!v||v.wantsConsign||v.final)return;amount=r2(amount);if(!(amount>0)){toast("Enter an offer");return}
+  act(haggleMins(),()=>{});v.round++;v.counter=null;
   if(amount>=v.ask){buyFromSeller(amount,`round ${v.round}`)}
   else if(amount>=v.floor){const p=0.3+0.7*(amount-v.floor)/Math.max(0.01,v.ask-v.floor);
-    if(rng("haggle")<p)buyFromSeller(amount,`haggled in round ${v.round}`);else{v.last=`Not for ${cr(amount)}. They're still listening.`;log(`Offered ${cr(amount)}; the seller wants more.`,"Shop")}}
-  else{v.patience--;v.last=`${cr(amount)}? That's insulting. (−1 Patience)`;log(`Offered ${cr(amount)}, below what they'll take. Patience ${v.patience}.`,"Shop")}
-  if(S.sellerVisit&&(S.sellerVisit.patience<=0||S.sellerVisit.round>=3))sellerLeaves(S.sellerVisit.patience<=0?"out of patience":"no deal after 3 rounds");
+    if(rng("haggle")<p)buyFromSeller(amount,`haggled in round ${v.round}`);
+    else{const k=sellerCounter(v,amount);v.counter=k;v.ask=k;
+      if(v.round>=3){v.final=true;v.last=`Not for ${cr(amount)}. Final offer: ${cr(k)}, take it or leave it.`}
+      else v.last=`Not for ${cr(amount)}. They counter at ${cr(k)}.`;
+      log(`Offered ${cr(amount)}; the seller countered at ${cr(k)}.`,"Shop")}}
+  else{v.patience--;v.last=`${cr(amount)}? That's insulting. (−1 Patience) They're still at ${cr(v.ask)}.`;log(`Offered ${cr(amount)}, below what they'll take. Patience ${v.patience}.`,"Shop")}
+  if(S.sellerVisit&&!S.sellerVisit.final&&(S.sellerVisit.patience<=0||S.sellerVisit.round>=3))sellerLeaves(S.sellerVisit.patience<=0?"out of patience":"no deal after 3 rounds");
   commit();render();
 }
+function takeCounter(){const v=S.sellerVisit;if(!v||!v.counter)return;buyFromSeller(v.counter,v.final?"took their final offer":"took their counter");commit();render()}
 function natural20(){const v=S.sellerVisit;if(!v||!S.cards["natural-20"])return;if(S.daily?.nat20===S.date){toast("Natural 20 is spent for today");return}
   S.daily=S.daily||{};S.daily.nat20=S.date;act(haggleMins(),()=>{});buyFromSeller(v.floor,"Natural 20: closed at their floor");commit();render()}
 function consignIntake(){
@@ -1404,6 +1417,7 @@ function consignIntake(){
   S.copies[id]={itemId:v.itemId,condition:v.condition,appraised:true,hot:false,heat:0,origin:"consigned",consignor:`Consignor #${v.id}`,place:"consign"};catalogGain(v.itemId);
   const days=1+Math.floor(rng("consignDays")*7);S.consignments.push({copyId:id,sellsOn:addDays(S.date,days),returnOn:addDays(S.date,sp.consignReturnDays),price:shelfPrice(S.copies[id])});
   log(`Took ${itemDef(v.itemId).name} (${v.condition}) on consignment at ${cr(shelfPrice(S.copies[id]))}; she keeps ${sp.consignCut}% when it sells.`,"Shop");
+  dealOutcome("consigned",`Took the ${itemDef(v.itemId).name} on consignment.`);
   S.sellerVisit=null;commit();render();
 }
 /* ---------------- Blind Lots ---------------- */
@@ -1496,18 +1510,20 @@ function shopCycleRun(t){
 function sellerPanel(){
   const v=S.sellerVisit;
   if(!aboard())return `<p class="empty">She's out at a stop. Sellers only walk in while she's aboard.</p>`;
-  if(!v)return `<p class="empty">Nobody at the counter. ${S.open?`Each Shop Cycle has a ${cfg().shop.sellerPct}% chance a seller walks in.`:"The shop is closed."}</p>`;
+  const ld=shopBits().lastDeal,ldH=ld&&ld.date===S.date?`<div class="dealnote ${ld.kind}"><b>${ld.kind==="bought"?"Deal":ld.kind==="consigned"?"Consigned":"No deal"}</b> · ${fmtTime(ld.time)}<div class="small">${esc(ld.text.replace(/^(No deal|Deal): /,""))}</div></div>`:"";
+  if(!v)return `${ldH}<p class="empty">Nobody at the counter. ${S.open?`Each Shop Cycle has a ${cfg().shop.sellerPct}% chance a seller walks in.`:"The shop is closed."}</p>`;
   const d=itemDef(v.itemId),fh=floorHint(),late=Math.max(0,v.leaves-S.time);
   return `<div class="seller"><div class="row"><div style="font-size:26px">${itemIcon(v.itemId)}</div><div><b class="serif" style="font-size:17px;color:var(--gold2)">${esc(d.name)}</b> <span class="tag">${RAR[d.rarity]}</span><div class="tiny muted"><i>${esc(d.flavor)}</i></div></div></div>
    <dl class="kv small" style="margin-top:8px"><dt>Value</dt><dd>${v.appraised?`<b>${cr(v.value)}</b> (${v.condition})`:`somewhere around ${cr(v.estimate[0])}–${cr(v.estimate[1])} <button class="btn small ghost" data-act="sAppraise">Appraise · ${fmtDur(appraiseMins())}</button>`}</dd>
     ${v.wantsConsign?`<dt>Wants</dt><dd>Consignment: she sells it and keeps ${cfg().shop.consignCut}%.</dd>`:`<dt>Asking</dt><dd><b>${cr(v.ask)}</b></dd>${fh?`<dt>Floor</dt><dd>${fh[0]===fh[1]?cr(fh[0]):`${cr(fh[0])}–${cr(fh[1])}`} <span class="tiny muted">(Read the Room)</span></dd>`:""}
-    <dt>Patience</dt><dd>${"●".repeat(Math.max(0,v.patience))}${"○".repeat(Math.max(0,3+cardVal("patience")-v.patience))} · round ${v.round+1} of 3</dd>`}
+    <dt>Patience</dt><dd>${"●".repeat(Math.max(0,v.patience))}${"○".repeat(Math.max(0,3+cardVal("patience")-v.patience))} · ${v.final?"final offer":`round ${v.round+1} of 3`}</dd>`}
     <dt>Waits</dt><dd>${late?`about ${fmtDur(late)} more`:"leaving"}</dd></dl>
    ${v.last?`<p class="small" style="color:var(--amber)">${esc(v.last)}</p>`:""}
    ${v.wantsConsign?`<div class="row"><button class="btn small" data-act="consign" ${S.consignments.length>=SEB.consignSlots()?"disabled":""}>Take it on consignment · ${fmtDur(cfg().shop.intakeMin)}</button><button class="btn small ghost" data-act="sDecline">Turn them away</button></div>`
-    :`<div class="row"><input id="offer" type="number" min="1" step="any" value="${Math.round(v.ask*0.6)}" style="width:110px"><button class="btn small" data-act="offer">Offer · ${fmtDur(haggleMins())}</button><button class="btn small ghost" data-act="payAsk">Pay the ask</button>
+    :v.final?`<div class="row"><button class="btn small" data-act="takeCounter">Take it · ${cr(v.counter)}</button><button class="btn small ghost" data-act="sDecline">Walk away</button></div>`
+    :`${v.counter?`<div class="row"><button class="btn small" data-act="takeCounter">Take their counter · ${cr(v.counter)}</button></div>`:""}<div class="row"><input id="offer" type="number" min="1" step="any" value="${Math.round(v.counter?v.counter*0.95:v.ask*0.6)}" style="width:110px"><button class="btn small" data-act="offer">Offer · ${fmtDur(haggleMins())}</button><button class="btn small ghost" data-act="payAsk">Pay the ask</button>
      ${S.cards["natural-20"]?`<button class="btn small ghost" data-act="nat20" ${S.daily?.nat20===S.date?"disabled":""}>Natural 20</button>`:""}<button class="btn small ghost" data-act="sDecline">Turn them away</button></div>
-     <p class="tiny muted">At or above the ask: a deal. Between their floor and the ask: maybe, better the closer you get. Below the floor costs a Patience. Three rounds.</p>`}</div>`;
+     <p class="tiny muted">At or above the ask: a deal. Between their floor and the ask: maybe, better the closer you get; if they say no, they counter somewhere between your offer and their ask, and that becomes the new ask. Taking a counter is instant. Below the floor costs a Patience. After the third round they make one final offer.</p>`}</div>`;
 }
 function comptoirView(){
   const lots=S.blindLots||[];
@@ -2014,6 +2030,7 @@ document.addEventListener("click",async ev=>{
     case "unlist":unlistCopy(a.dataset.id);break;
     case "sAppraise":appraiseSeller();break;
     case "offer":makeOffer(+$("#offer").value);break;
+    case "takeCounter":takeCounter();break;
     case "payAsk":{const v=S.sellerVisit;if(v){act(haggleMins(),()=>{});buyFromSeller(v.ask,"paid the ask");commit();render()}break}
     case "nat20":natural20();break;
     case "sDecline":sellerLeaves("turned away");commit();render();break;
