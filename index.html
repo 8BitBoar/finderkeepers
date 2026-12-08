@@ -313,7 +313,7 @@ const DEFAULT_SETTINGS={
  clock:{wakeTime:480,lateHours:12,lateMult:1.5,shopCycleMinutes:20},
  heat:{coolPerDay:15,burnedAt:75,burnedDays:3},
  picks:{startMax:5,startRefill:2},
- money:{carsAsExpense:true,manaPrice:0.05,autoBuy:true,autoBuyBelow:200,upkeepBase:5,upkeepPerCar:2,krakoaPct:5,investorPct:15,jeffWage:10},
+ money:{carsAsExpense:true,manaPrice:0.05,autoBuy:true,autoBuyBelow:200,upkeepBase:5,upkeepPerCar:2,krakoaPct:5,investorPct:15,certificatePrice:500,investorCapPct:150,jeffWage:10},
  storage:{vault:50,hold:30,cachette:4,strongroom:50},
  travel:{hopMana:200,hopMinutes:120,moveMana:50},
  stops:{hiddenPct:25,cratePct:5,restockDays:3,coolSpot:25,coolOther:10,revealIntel:1,crateRarity:[30,40,25,5],lootRarity:{C:[70,25,5,0],U:[50,35,13,2],R:[30,40,25,5],M:[15,35,35,15]},condition:{Damaged:15,Worn:35,Fine:40,Pristine:10}},
@@ -339,6 +339,8 @@ const SETTING_INFO={
  "money.upkeepPerCar":["Extra mana upkeep per car",""],
  "money.krakoaPct":["Krakoa's share of sales (%)",""],
  "money.investorPct":["Investor pool share of monthly profit (%)",""],
+ "money.certificatePrice":["Passive Investment Certificate price (Cr)",""],
+ "money.investorCapPct":["Investor return cap (% of what they put in)",""],
  "money.jeffWage":["Jeff's pay per working day (Cr)",""],
  "travel.hopMana":["Mana per plane hop",""],
  "travel.hopMinutes":["Minutes per plane hop",""],
@@ -440,7 +442,7 @@ function freshState(startDate){
     familiars:{bats:3,roost:3,eclair:true},jeffAboard:false,jeffWorkedToday:false,
     theftToday:{},
     money:{personal:0,business:15000,krakoaOwed:0,monthRevenue:0,monthExpense:0,month:monthOf(startDate)},
-    investors:[{name:"Geneviève and Héloïse",invested:130000,certificates:260,cap:195000,paid:0}],
+    investors:[{name:"Geneviève and Héloïse",invested:130000,certificates:260,cap:195000,paid:0,date:startDate,note:"Her moms; with a 150,000 Cr gift"}],
     monthReports:[],journal:[],processedDates:[],dayReports:{},
     settings:set};
 }
@@ -465,6 +467,15 @@ function log(text,cat="System",t){S.journal.push({d:S.date,t:t??S.time,cat,text}
 
 /* ---------------- money ---------------- */
 /** kind: "revenue" | "expense" | "transfer" (transfers aren't revenue or expense). */
+/** New investor: Passive Investment Certificates at the same terms as her moms' (500 Cr each, 150% cap, a share of the one 15% pool). */
+function addInvestor(name,certs,date,note){
+  name=(name||"").trim();certs=Math.floor(+certs);const m=cfg().money,each=m.certificatePrice??500,capPct=m.investorCapPct??150;
+  if(!name){toast("Enter the investor's name");return false}if(!(certs>0)){toast("Enter how many certificates");return false}
+  const amt=certs*each;date=date||S.date;
+  S.investors.push({name,invested:amt,certificates:certs,cap:r2(amt*capPct/100),paid:0,date,note:(note||"").trim()});
+  money("business",amt,`Investment from ${name}: ${certs} Passive Investment Certificates`,"transfer");
+  log(`${name} invested ${cr(amt)} (${certs} certificates at ${cr(each)}), returns capped at ${cr(r2(amt*capPct/100))}.${note?` Note: ${note.trim()}`:""}`,"Money");return true;
+}
 function money(acct,amt,label,kind){
   S.money[acct]=r2(S.money[acct]+amt);
   if(kind==="revenue")S.money.monthRevenue=r2(S.money.monthRevenue+amt);
@@ -800,7 +811,7 @@ function monthClose(month){
   // 3. Permits expire on their date at End Day (see the Permits section of the report)
   // 4. Profit and investors
   const rev=S.money.monthRevenue,exp=S.money.monthExpense,profit=r2(rev-exp);let inv=0;
-  if(profit>0){for(const iv of S.investors){const room=Math.max(0,iv.cap-iv.paid);if(!room)continue;const share=r2(Math.min(room,profit*c.money.investorPct/100*(iv.certificates/S.investors.reduce((a,x)=>a+x.certificates,0))));if(share>0){money("business",-share,`Investor pool: ${iv.name}`,"transfer");iv.paid=r2(iv.paid+share);inv+=share;if(iv.paid>=iv.cap)L.push(`${iv.name}'s certificates reached their cap and expire.`)}}}
+  if(profit>0){for(const iv of S.investors){const room=Math.max(0,iv.cap-iv.paid);if(!room)continue;const share=r2(Math.min(room,profit*c.money.investorPct/100*(iv.certificates/S.investors.filter(x=>x.paid<x.cap).reduce((a,x)=>a+x.certificates,0))));if(share>0){money("business",-share,`Investor pool: ${iv.name}`,"transfer");iv.paid=r2(iv.paid+share);inv+=share;if(iv.paid>=iv.cap)L.push(`${iv.name}'s certificates reached their cap and expire.`)}}}
   L.unshift(`${fmtMonth(month)}: revenue ${cr(rev)}, expenses ${cr(exp)}, ${profit>=0?"profit":"loss"} ${cr(Math.abs(profit))}.`+(profit>0?` Investor pool: ${cr(inv)}.`:" Nothing to investors in a loss or break-even month."));
   S.monthReports.push({month,revenue:rev,expense:exp,profit,investors:inv,closedOn:S.date});
   log(`Month close for ${fmtMonth(month)}: ${profit>=0?"profit":"loss"} ${cr(Math.abs(profit))}.`,"Money");
@@ -2048,8 +2059,17 @@ const VIEWS={
     <table><tr><th>Plane</th><th>Tier</th><th>Expires</th><th></th></tr>${S.planes.filter(p=>p.permit).map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.permit.tier)}</td><td>${p.permit.expires?fmtShort(p.permit.expires):"never"}</td><td>${p.permit.expires?`<button class="btn small ghost" data-act="renew" data-id="${p.id}">Renew · ${cr(p.permit.cost*0.2)}</button>`:""}</td></tr>`).join("")}</table>
     <p class="tiny muted">Minor 100 · established 250 · major 500 · restricted 1,000 Cr, a year each; renewal is 20% of the original. Auto-renew is ${cfg().permits.autoRenew?"on":"off"} (Settings).</p></div>
    <div class="panel"><h3>Investors</h3>
-    <table><tr><th>Name</th><th>Certificates</th><th>Paid</th><th>Cap</th></tr>${S.investors.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.certificates} (${cr(i.invested)})</td><td>${cr(i.paid)}</td><td>${cr(i.cap)}</td></tr>`).join("")}</table>
-    <p class="tiny muted">15% of positive monthly profit, split by certificates, until the cap. Nothing in a loss month.</p></div>
+    ${(()=>{const act=S.investors.filter(x=>x.paid<x.cap),tot=act.reduce((a,x)=>a+x.certificates,0);
+     return `<table><tr><th>Name</th><th>Certificates</th><th>Share of the pool</th><th>Paid</th><th>Cap</th></tr>${S.investors.map(i=>`<tr><td><b>${esc(i.name)}</b><div class="tiny muted">${i.date?fmtShort(i.date):""}${i.note?` · ${esc(i.note)}`:""}</div></td><td>${i.certificates} (${cr(i.invested)})</td><td>${i.paid>=i.cap?"expired":`${tot?r2(i.certificates/tot*100):0}%`}</td><td>${cr(i.paid)}</td><td>${cr(i.cap)}</td></tr>`).join("")}</table>`})()}
+    <p class="tiny muted">${cfg().money.investorPct}% of positive monthly profit goes to one pool, split by certificates among investors who haven't reached their cap. Nothing in a loss month.</p>
+    <details style="margin-top:8px"><summary class="small">New investor</summary>
+     <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px">
+      <input id="ivName" placeholder="Name" style="width:150px">
+      <input id="ivCerts" type="number" min="1" step="1" placeholder="Certificates" style="width:110px" title="${cr(cfg().money.certificatePrice??500)} each">
+      <input id="ivDate" type="date" value="${S.date}" style="width:140px">
+      <input id="ivNote" placeholder="Note (optional)" style="width:200px">
+      <button class="btn small" data-act="addInv">Add</button></div>
+     <p class="tiny muted">${cr(cfg().money.certificatePrice??500)} per certificate, into the Business Treasury (not revenue). Returns cap at ${cfg().money.investorCapPct??150}% of what they put in, then the certificates expire. No ownership or votes. New investors share the same ${cfg().money.investorPct}% pool, so they lower everyone else's share.</p></details></div>
    ${adsPanel()}
    <div class="panel"><h3>Month reports</h3>${S.monthReports.length?`<table><tr><th>Month</th><th>Revenue</th><th>Expenses</th><th>Profit</th><th>Investors</th></tr>${S.monthReports.slice().reverse().map(r=>`<tr><td>${fmtMonth(r.month)}</td><td>${cr(r.revenue)}</td><td>${cr(r.expense)}</td><td>${cr(r.profit)}</td><td>${cr(r.investors)}</td></tr>`).join("")}</table>`:`<p class="empty">The first month closes after its last day.</p>`}</div>
    <div class="panel"><h3>Export a day</h3>
@@ -2228,6 +2248,7 @@ document.addEventListener("click",async ev=>{
     case "buyMana":buyMana(+a.dataset.q);break;
     case "buyBat":buyBat();break;
     case "roost":expandRoost();break;
+    case "addInv":if(confirm(`Add ${$("#ivName").value.trim()||"this investor"}: ${(+$("#ivCerts").value||0)} certificates, ${cr((+$("#ivCerts").value||0)*(cfg().money.certificatePrice??500))} into the Business Treasury?`)&&addInvestor($("#ivName").value,$("#ivCerts").value,$("#ivDate").value,$("#ivNote").value)){commit();render()}break;
     case "ownerC":if(ownerContribution(+$("#ocAmt").value)){commit();render()}break;
     case "storySale":{const n=+$("#ssAmt").value;if(!(n>0)){toast("Enter an amount");return}recordSale(n,`Sale: ${$("#ssWhy").value.trim()||"story"}`,S.location.planeId);commit();render();break}
     case "personal":{const n=+$("#pmAmt").value;if(!n){toast("Enter an amount");return}if(S.money.personal+n<0){toast("That would take her Personal Treasury below zero");return}money("personal",n,$("#pmWhy").value.trim()||"story","transfer");commit();render();break}
