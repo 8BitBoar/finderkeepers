@@ -1,0 +1,763 @@
+{
+ "version": 1,
+ "notes": "FinderKeepers items (the Loot Catalog). ids never change. rarity C/U/R/M. size is WxH in pack cells before rotation; vehicles have no size and only come from guild Vehicle jobs. Condition is rolled per copy: Damaged x0.5, Worn x0.8, Fine x1, Pristine x1.25. description is yours to write (the tool can edit it too); it shows in tooltips, the Stock detail panel and the Collection.",
+ "items": [
+  {
+   "id": "silver-signet-ring",
+   "name": "Silver Signet Ring",
+   "tags": [
+    "Jewelry"
+   ],
+   "rarity": "C",
+   "baseValue": 35,
+   "flavor": "Someone's family crest. Not anymore.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "pearl-drop-earrings",
+   "name": "Pearl Drop Earrings",
+   "tags": [
+    "Jewelry",
+    "Luxury"
+   ],
+   "rarity": "U",
+   "baseValue": 140,
+   "flavor": "A matched pair, which is the whole point.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "sapphire-choker",
+   "name": "Sapphire Choker",
+   "tags": [
+    "Jewelry"
+   ],
+   "rarity": "R",
+   "baseValue": 780,
+   "flavor": "Worn once, to the opera. Insured never.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "the-widows-diamond",
+   "name": "The Widow's Diamond",
+   "tags": [
+    "Jewelry",
+    "Curio"
+   ],
+   "rarity": "M",
+   "baseValue": 6500,
+   "flavor": "Three owners, three funerals. She isn't superstitious.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "harbor-watercolor",
+   "name": "Harbor Watercolor",
+   "tags": [
+    "Art"
+   ],
+   "rarity": "C",
+   "baseValue": 45,
+   "flavor": "Unsigned, uninspired, unmissed.",
+   "size": "2x2",
+   "description": ""
+  },
+  {
+   "id": "bronze-dancer-statuette",
+   "name": "Bronze Dancer Statuette",
+   "tags": [
+    "Art",
+    "Antique"
+   ],
+   "rarity": "U",
+   "baseValue": 210,
+   "flavor": "She's been mid-pirouette for a century.",
+   "size": "1x2",
+   "description": ""
+  },
+  {
+   "id": "portrait-of-a-duchess",
+   "name": "Portrait of a Duchess",
+   "tags": [
+    "Art"
+   ],
+   "rarity": "R",
+   "baseValue": 1100,
+   "flavor": "The eyes follow you. So did the guards.",
+   "size": "3x2",
+   "description": ""
+  },
+  {
+   "id": "the-vermeil-triptych",
+   "name": "The Vermeil Triptych",
+   "tags": [
+    "Art",
+    "Antique"
+   ],
+   "rarity": "M",
+   "baseValue": 9000,
+   "flavor": "Missing for two hundred years. Missing again.",
+   "size": "3x2",
+   "description": ""
+  },
+  {
+   "id": "brass-carriage-clock",
+   "name": "Brass Carriage Clock",
+   "tags": [
+    "Antique"
+   ],
+   "rarity": "C",
+   "baseValue": 50,
+   "flavor": "Still keeps perfect time. Unlike its owner.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "porcelain-tea-service",
+   "name": "Porcelain Tea Service",
+   "tags": [
+    "Antique",
+    "Luxury"
+   ],
+   "rarity": "U",
+   "baseValue": 180,
+   "flavor": "Twelve cups, one chip, no regrets.",
+   "size": "2x2",
+   "description": ""
+  },
+  {
+   "id": "gilded-mantel-clock",
+   "name": "Gilded Mantel Clock",
+   "tags": [
+    "Antique",
+    "Art"
+   ],
+   "rarity": "R",
+   "baseValue": 650,
+   "flavor": "It chimes the hour like it's announcing royalty.",
+   "size": "2x2",
+   "description": ""
+  },
+  {
+   "id": "the-emperors-astrolabe",
+   "name": "The Emperor's Astrolabe",
+   "tags": [
+    "Antique",
+    "Tools"
+   ],
+   "rarity": "M",
+   "baseValue": 4800,
+   "flavor": "It maps the stars of a sky that no longer exists.",
+   "size": "2x2",
+   "description": ""
+  },
+  {
+   "id": "tin-music-box",
+   "name": "Tin Music Box",
+   "tags": [
+    "Curio"
+   ],
+   "rarity": "C",
+   "baseValue": 30,
+   "flavor": "It plays one song, slightly off-key.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "ship-in-a-bottle",
+   "name": "Ship in a Bottle",
+   "tags": [
+    "Curio"
+   ],
+   "rarity": "U",
+   "baseValue": 90,
+   "flavor": "Nobody knows how. She knows exactly how.",
+   "size": "1x2",
+   "description": ""
+  },
+  {
+   "id": "clockwork-songbird",
+   "name": "Clockwork Songbird",
+   "tags": [
+    "Curio",
+    "Tech"
+   ],
+   "rarity": "R",
+   "baseValue": 520,
+   "flavor": "Wind it once and it sings until dawn.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "the-collectors-cabinet",
+   "name": "The Collector's Cabinet",
+   "tags": [
+    "Curio",
+    "Antique"
+   ],
+   "rarity": "M",
+   "baseValue": 3200,
+   "flavor": "Forty-two drawers, forty-two secrets.",
+   "size": "2x2",
+   "description": ""
+  },
+  {
+   "id": "minor-healing-potion",
+   "name": "Minor Healing Potion",
+   "tags": [
+    "Arcane"
+   ],
+   "rarity": "C",
+   "baseValue": 40,
+   "flavor": "Tastes like cherries and regret.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "wand-of-sparks",
+   "name": "Wand of Sparks",
+   "tags": [
+    "Arcane",
+    "Weapon"
+   ],
+   "rarity": "U",
+   "baseValue": 200,
+   "flavor": "Point away from face.",
+   "size": "1x2",
+   "description": ""
+  },
+  {
+   "id": "ring-of-invisibility",
+   "name": "Ring of Invisibility",
+   "tags": [
+    "Arcane",
+    "Jewelry"
+   ],
+   "rarity": "R",
+   "baseValue": 1000,
+   "flavor": "Professional courtesy, really.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "staff-of-the-archmage",
+   "name": "Staff of the Archmage",
+   "tags": [
+    "Arcane",
+    "Weapon"
+   ],
+   "rarity": "M",
+   "baseValue": 8000,
+   "flavor": "The archmage can ask for it back. Nicely.",
+   "size": "1x4",
+   "description": ""
+  },
+  {
+   "id": "pocket-almanac",
+   "name": "Pocket Almanac",
+   "tags": [
+    "Tome"
+   ],
+   "rarity": "C",
+   "baseValue": 15,
+   "flavor": "Tide tables, star charts and someone's grocery list.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "illuminated-bestiary",
+   "name": "Illuminated Bestiary",
+   "tags": [
+    "Tome",
+    "Art"
+   ],
+   "rarity": "U",
+   "baseValue": 160,
+   "flavor": "The sharks are drawn wrong. She'll fix that.",
+   "size": "1x2",
+   "description": ""
+  },
+  {
+   "id": "grimoire-of-lesser-bindings",
+   "name": "Grimoire of Lesser Bindings",
+   "tags": [
+    "Tome",
+    "Arcane"
+   ],
+   "rarity": "R",
+   "baseValue": 900,
+   "flavor": "Chained shut. Was.",
+   "size": "1x2",
+   "description": ""
+  },
+  {
+   "id": "the-first-folio-of-night",
+   "name": "The First Folio of Night",
+   "tags": [
+    "Tome",
+    "Arcane"
+   ],
+   "rarity": "M",
+   "baseValue": 5500,
+   "flavor": "Written before the first dawn, read by very few after.",
+   "size": "1x2",
+   "description": ""
+  },
+  {
+   "id": "pocket-comm-unit",
+   "name": "Pocket Comm Unit",
+   "tags": [
+    "Tech"
+   ],
+   "rarity": "C",
+   "baseValue": 40,
+   "flavor": "Three cracked screens, zero missed calls.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "holo-projector",
+   "name": "Holo Projector",
+   "tags": [
+    "Tech"
+   ],
+   "rarity": "U",
+   "baseValue": 170,
+   "flavor": "Shows the boardroom. Or the ballroom. Or the vault.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "prototype-cyberdeck",
+   "name": "Prototype Cyberdeck",
+   "tags": [
+    "Tech",
+    "Data"
+   ],
+   "rarity": "R",
+   "baseValue": 1200,
+   "flavor": "Still warm from its last run.",
+   "size": "2x1",
+   "description": ""
+  },
+  {
+   "id": "quantum-core",
+   "name": "Quantum Core",
+   "tags": [
+    "Tech"
+   ],
+   "rarity": "M",
+   "baseValue": 7000,
+   "flavor": "Do not drop. Do not ask what happens if you drop it.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "encrypted-data-chip",
+   "name": "Encrypted Data Chip",
+   "tags": [
+    "Data",
+    "Tech"
+   ],
+   "rarity": "C",
+   "baseValue": 25,
+   "flavor": "Probably spreadsheets. Probably.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "building-blueprints",
+   "name": "Building Blueprints",
+   "tags": [
+    "Data"
+   ],
+   "rarity": "U",
+   "baseValue": 120,
+   "flavor": "Every vent, every shaft, every blind spot.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "corporate-ledger-drive",
+   "name": "Corporate Ledger Drive",
+   "tags": [
+    "Data",
+    "Tech"
+   ],
+   "rarity": "R",
+   "baseValue": 850,
+   "flavor": "Someone will pay a fortune to get it back. Someone else will pay more.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "the-black-archive",
+   "name": "The Black Archive",
+   "tags": [
+    "Data",
+    "Tome"
+   ],
+   "rarity": "M",
+   "baseValue": 6000,
+   "flavor": "Every secret a city ever kept, on one crystal.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "pouch-of-coins",
+   "name": "Pouch of Coins",
+   "tags": [
+    "Currency"
+   ],
+   "rarity": "C",
+   "baseValue": 20,
+   "flavor": "Heavier than it looks. Lighter than she'd like.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "bundle-of-bearer-bonds",
+   "name": "Bundle of Bearer Bonds",
+   "tags": [
+    "Currency"
+   ],
+   "rarity": "U",
+   "baseValue": 200,
+   "flavor": "Payable to whoever holds them. She holds them.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "gold-bar",
+   "name": "Gold Bar",
+   "tags": [
+    "Currency"
+   ],
+   "rarity": "R",
+   "baseValue": 500,
+   "flavor": "Stamped, numbered and no longer accounted for.",
+   "size": "2x1",
+   "description": ""
+  },
+  {
+   "id": "dragons-hoard-coin",
+   "name": "Dragon's Hoard Coin",
+   "tags": [
+    "Currency",
+    "Curio",
+    "Arcane"
+   ],
+   "rarity": "M",
+   "baseValue": 2500,
+   "flavor": "One coin, from that hoard. The dragon counts.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "rusty-cutlass",
+   "name": "Rusty Cutlass",
+   "tags": [
+    "Weapon",
+    "Antique"
+   ],
+   "rarity": "C",
+   "baseValue": 25,
+   "flavor": "It's seen better pirates.",
+   "size": "1x3",
+   "description": ""
+  },
+  {
+   "id": "silvered-dagger",
+   "name": "Silvered Dagger",
+   "tags": [
+    "Weapon"
+   ],
+   "rarity": "U",
+   "baseValue": 150,
+   "flavor": "Popular with vampire hunters. She took it personally.",
+   "size": "1x2",
+   "description": ""
+  },
+  {
+   "id": "jeweled-dagger",
+   "name": "Jeweled Dagger",
+   "tags": [
+    "Weapon",
+    "Jewelry"
+   ],
+   "rarity": "R",
+   "baseValue": 450,
+   "flavor": "Too pretty to stab with. Not too pretty to sell.",
+   "size": "1x2",
+   "description": ""
+  },
+  {
+   "id": "longsword-of-the-old-kings",
+   "name": "Longsword of the Old Kings",
+   "tags": [
+    "Weapon",
+    "Regalia"
+   ],
+   "rarity": "M",
+   "baseValue": 5000,
+   "flavor": "Pulled from no stone. Pulled from a very good vault.",
+   "size": "1x4",
+   "description": ""
+  },
+  {
+   "id": "dented-steel-helm",
+   "name": "Dented Steel Helm",
+   "tags": [
+    "Armor"
+   ],
+   "rarity": "C",
+   "baseValue": 30,
+   "flavor": "The dent tells a story. It ends badly.",
+   "size": "2x2",
+   "description": ""
+  },
+  {
+   "id": "enameled-buckler",
+   "name": "Enameled Buckler",
+   "tags": [
+    "Armor",
+    "Art"
+   ],
+   "rarity": "U",
+   "baseValue": 130,
+   "flavor": "Too beautiful to block with, so no one ever did.",
+   "size": "2x2",
+   "description": ""
+  },
+  {
+   "id": "mithral-chain-shirt",
+   "name": "Mithral Chain Shirt",
+   "tags": [
+    "Armor",
+    "Arcane"
+   ],
+   "rarity": "R",
+   "baseValue": 1000,
+   "flavor": "Light as silk, tough as a grudge.",
+   "size": "2x3",
+   "description": ""
+  },
+  {
+   "id": "ceremonial-plate-of-the-lion-guard",
+   "name": "Ceremonial Plate of the Lion Guard",
+   "tags": [
+    "Armor",
+    "Regalia"
+   ],
+   "rarity": "M",
+   "baseValue": 4500,
+   "flavor": "Worn for parades, never for battles. Polished either way.",
+   "size": "2x3",
+   "description": ""
+  },
+  {
+   "id": "jewelers-loupe",
+   "name": "Jeweler's Loupe",
+   "tags": [
+    "Tools"
+   ],
+   "rarity": "C",
+   "baseValue": 20,
+   "flavor": "Every flaw, magnified tenfold.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "master-locksmiths-kit",
+   "name": "Master Locksmith's Kit",
+   "tags": [
+    "Tools"
+   ],
+   "rarity": "U",
+   "baseValue": 180,
+   "flavor": "A professional's tools deserve a professional's respect.",
+   "size": "2x1",
+   "description": ""
+  },
+  {
+   "id": "artificers-calipers",
+   "name": "Artificer's Calipers",
+   "tags": [
+    "Tools",
+    "Arcane"
+   ],
+   "rarity": "R",
+   "baseValue": 600,
+   "flavor": "Measures to a hair. Enchants to a whisper.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "forgemasters-hammer",
+   "name": "Forgemaster's Hammer",
+   "tags": [
+    "Tools",
+    "Arcane"
+   ],
+   "rarity": "M",
+   "baseValue": 3500,
+   "flavor": "It remembers every blade it ever shaped.",
+   "size": "1x3",
+   "description": ""
+  },
+  {
+   "id": "mayors-chain-of-office",
+   "name": "Mayor's Chain of Office",
+   "tags": [
+    "Regalia",
+    "Jewelry"
+   ],
+   "rarity": "C",
+   "baseValue": 55,
+   "flavor": "Small town, big chain.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "guild-seal",
+   "name": "Guild Seal",
+   "tags": [
+    "Regalia"
+   ],
+   "rarity": "U",
+   "baseValue": 160,
+   "flavor": "Press it in wax and anything becomes official.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "dukes-coronet",
+   "name": "Duke's Coronet",
+   "tags": [
+    "Regalia",
+    "Jewelry"
+   ],
+   "rarity": "R",
+   "baseValue": 1100,
+   "flavor": "He has a spare. Had.",
+   "size": "2x2",
+   "description": ""
+  },
+  {
+   "id": "the-sovereigns-crown",
+   "name": "The Sovereign's Crown",
+   "tags": [
+    "Regalia",
+    "Jewelry"
+   ],
+   "rarity": "M",
+   "baseValue": 10000,
+   "flavor": "Heavy is the head. Lighter, now.",
+   "size": "2x2",
+   "description": ""
+  },
+  {
+   "id": "bottle-of-fine-wine",
+   "name": "Bottle of Fine Wine",
+   "tags": [
+    "Luxury"
+   ],
+   "rarity": "C",
+   "baseValue": 40,
+   "flavor": "A good year. For her, anyway.",
+   "size": "1x2",
+   "description": ""
+  },
+  {
+   "id": "bolt-of-silk",
+   "name": "Bolt of Silk",
+   "tags": [
+    "Luxury"
+   ],
+   "rarity": "U",
+   "baseValue": 110,
+   "flavor": "Enough for one exquisite waistcoat.",
+   "size": "1x2",
+   "description": ""
+  },
+  {
+   "id": "rare-perfume-flacon",
+   "name": "Rare Perfume Flacon",
+   "tags": [
+    "Luxury",
+    "Art"
+   ],
+   "rarity": "R",
+   "baseValue": 300,
+   "flavor": "One drop and the whole room remembers you.",
+   "size": "1x1",
+   "description": ""
+  },
+  {
+   "id": "vintage-of-the-century",
+   "name": "Vintage of the Century",
+   "tags": [
+    "Luxury",
+    "Antique"
+   ],
+   "rarity": "M",
+   "baseValue": 2000,
+   "flavor": "Opened only for coronations. And thieves.",
+   "size": "1x2",
+   "description": ""
+  },
+  {
+   "id": "courier-motorbike",
+   "name": "Courier Motorbike",
+   "tags": [
+    "Vehicle"
+   ],
+   "rarity": "C",
+   "baseValue": 2000,
+   "flavor": "Fast, loud and very easy to lose a tail on.",
+   "vehicle": true,
+   "description": ""
+  },
+  {
+   "id": "lacquered-carriage",
+   "name": "Lacquered Carriage",
+   "tags": [
+    "Vehicle",
+    "Luxury"
+   ],
+   "rarity": "U",
+   "baseValue": 6000,
+   "flavor": "Comes with a crest. The crest will need repainting.",
+   "vehicle": true,
+   "description": ""
+  },
+  {
+   "id": "vintage-roadster",
+   "name": "Vintage Roadster",
+   "tags": [
+    "Vehicle",
+    "Antique"
+   ],
+   "rarity": "R",
+   "baseValue": 15000,
+   "flavor": "Cherry red, low mileage, previously owned by a duke.",
+   "vehicle": true,
+   "description": ""
+  },
+  {
+   "id": "skyship-launch",
+   "name": "Skyship Launch",
+   "tags": [
+    "Vehicle",
+    "Arcane"
+   ],
+   "rarity": "M",
+   "baseValue": 50000,
+   "flavor": "It sails on clouds. Now it sails on a flatcar.",
+   "vehicle": true,
+   "description": ""
+  }
+ ]
+}
