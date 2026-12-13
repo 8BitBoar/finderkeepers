@@ -200,7 +200,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.14.0",MILESTONE=14;
+const APP="finderkeepers",VERSION="0.14.1",MILESTONE=14;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -1735,7 +1735,7 @@ function stockRow(id,c){const d=itemDef(c.itemId);const acts=stockActions(id,c)+
 const SPLACES=[["all","All"],["cachette","Cachette"],["hold","Hold"],["vault","Vault"],["shelf","Shelf"],["flatcar","Flatcars"],["salon","Salon"],["consign","Consigned"]];
 const PLACE_NAME={cachette:"La Cachette",hold:"the Hold",vault:"the Vault",shelf:"the shelf",flatcar:"a flatcar",salon:"Le Salon Doré",consign:"consignment",pack:"her pack"};
 const RANK={C:0,U:1,R:2,M:3};
-function stockUI(){return UI.stock||(UI.stock={view:"stock",place:"all",q:"",sort:"hot",status:"any",sel:{},open:null,item:null,cq:"",crar:"any",cfound:"any",edit:false})}
+function stockUI(){return UI.stock||(UI.stock={view:"stock",place:"all",q:"",sort:"hot",status:"any",sel:{},open:null,item:null,cq:"",crar:"any",cfound:"any",csort:"rarity",edit:false})}
 const acquiredCount=e=>e?(e.acquired??(e.lore*(e.lore+1)+e.loreXp)):0;
 function copyStatus(id,c){
   if(c.crate)return ["crate",`Sealed Crate · ${c.crate.open}/${c.crate.lockCount||3}`,""];
@@ -1776,7 +1776,7 @@ function stockDetail(id){
     ${c.crate?"":`<dt>Condition</dt><dd>${c.appraised?esc(c.condition):"hidden until appraised"}</dd><dt>${c.appraised?"Value":"Estimate"}</dt><dd>${c.appraised?cr(trueValue(c)):`~${cr(baseWithLore(c.itemId))}`}${c.appraised?` · shelf ${cr(shelfPrice(c))}`:""}</dd>`}
     ${c.hot?`<dt>Heat</dt><dd><span class="heatbar"><i style="width:${c.heat}%"></i></span> ${c.heat}% · ${inSpot(c)?"cooling":"waiting"} · clean ~${fmtShort(addDays(S.date,cleanIn(c)))}</dd>`:""}
     <dt>Came from</dt><dd>${esc(c.origin||"?")}${c.from?.price?` · paid ${cr(c.from.price)}`:""}</dd>
-    ${e&&!c.crate?`<dt>Lore</dt><dd>${e.lore} <span class="bar" style="display:inline-block;width:60px;vertical-align:middle"><i style="width:${e.loreXp/(2*(e.lore+1))*100}%"></i></span> · ${acquiredCount(e)} acquired</dd>`:""}</dl>
+    ${e&&!c.crate?(()=>{const b=loreBonus(c.itemId);return `<dt>Lore</dt><dd>${b.lore}${b.lore?` · <b>+${b.pct}%</b> (+${cr(b.cr)} on the base)`:""} <span class="bar" style="display:inline-block;width:60px;vertical-align:middle"><i style="width:${b.xp/b.need*100}%"></i></span> <span class="tiny muted">${b.xp}/${b.need} to Lore ${b.lore+1}: +${b.nextPct}% · ${acquiredCount(e)} acquired</span></dd>`})():""}</dl>
    ${acts?`<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${acts}</div>`:""}
    ${!c.crate?`<p style="margin-top:8px"><button class="btn small ghost" data-act="toCollection" data-id="${c.itemId}">Open in Collection</button></p>`:""}</div>`;
 }
@@ -1825,14 +1825,16 @@ function collectionHtml(){
   const u=stockUI(),q=u.cq.trim().toLowerCase();
   let list=ICAT.items.filter(d=>(u.crar==="any"||d.rarity===u.crar)&&(u.cfound==="any"||(u.cfound==="found")===!!S.catalog[d.id]));
   if(q)list=list.filter(d=>S.catalog[d.id]&&(d.name.toLowerCase().includes(q)||(d.tags||[]).some(t=>t.toLowerCase().includes(q))));
-  list=[...list].sort((a,b)=>RANK[a.rarity]-RANK[b.rarity]||a.baseValue-b.baseValue);
+  const lv=d=>S.catalog[d.id]?(S.catalog[d.id].lore*1e6+S.catalog[d.id].loreXp):-1;
+  list=[...list].sort(u.csort==="lore"?(a,b)=>lv(b)-lv(a)||RANK[a.rarity]-RANK[b.rarity]:u.csort==="bonus"?(a,b)=>(S.catalog[b.id]?loreBonus(b.id).cr:-1)-(S.catalog[a.id]?loreBonus(a.id).cr:-1)||lv(b)-lv(a):u.csort==="name"?(a,b)=>a.name.localeCompare(b.name):(a,b)=>RANK[a.rarity]-RANK[b.rarity]||a.baseValue-b.baseValue);
   const found=Object.keys(S.catalog).filter(id=>ICAT.byId[id]).length;
   return `<p class="small muted">${found} of ${ICAT.items.length} items found. Items she hasn't had yet show as "?".</p>
    <div class="row sfilters"><input id="collQ" placeholder="Search found items" value="${esc(u.cq)}">
     <select data-cfilter="crar">${[["any","Any rarity"],["C","Common"],["U","Uncommon"],["R","Rare"],["M","Mythic Rare"]].map(([v,l])=>`<option value="${v}" ${u.crar===v?"selected":""}>${l}</option>`).join("")}</select>
-    <select data-cfilter="cfound">${[["any","Found and not"],["found","Found"],["missing","Not found yet"]].map(([v,l])=>`<option value="${v}" ${u.cfound===v?"selected":""}>${l}</option>`).join("")}</select></div>
+    <select data-cfilter="cfound">${[["any","Found and not"],["found","Found"],["missing","Not found yet"]].map(([v,l])=>`<option value="${v}" ${u.cfound===v?"selected":""}>${l}</option>`).join("")}</select>
+    <select data-cfilter="csort">${[["rarity","Rarity, then value"],["lore","Highest Lore"],["bonus","Biggest Lore bonus (Cr)"],["name","Name"]].map(([v,l])=>`<option value="${v}" ${(u.csort||"rarity")===v?"selected":""}>${l}</option>`).join("")}</select></div>
    <div class="sgrid"><div class="coll">${list.map(d=>{const e=S.catalog[d.id];
-     return e?`<button class="ctile ${RCLS[d.rarity]} ${u.item===d.id?"open":""}" data-act="collOpen" data-id="${d.id}">${itemIcon(d.id)}<b>${esc(d.name)}</b><span class="tiny muted">Lore ${e.lore} · ×${acquiredCount(e)}</span></button>`
+     return e?`<button class="ctile ${RCLS[d.rarity]} ${u.item===d.id?"open":""}" data-act="collOpen" data-id="${d.id}">${itemIcon(d.id)}<b>${esc(d.name)}</b><span class="tiny muted">Lore ${e.lore}${e.lore?` (+${loreBonus(d.id).pct}%)`:""} · ×${acquiredCount(e)}</span></button>`
        :`<div class="ctile unknown ${RCLS[d.rarity]}"><span class="q">?</span><span class="tiny muted">${RAR[d.rarity]}</span></div>`}).join("")||`<p class="empty">Nothing matches.</p>`}</div>
     <div class="panel sdet">${collDetail(u.item)}</div></div>`;
 }
@@ -1846,7 +1848,8 @@ function collDetail(id){
      :`<p class="small">${d.description?esc(d.description).replace(/\n/g,"<br>"):'<span class="muted">No description yet.</span>'}</p><button class="btn small ghost" data-act="descEdit">${d.description?"Edit":"Write one"}</button>`}
    <dl class="kv small" style="margin-top:10px">
     <dt>Lore</dt><dd>${e.lore} <span class="bar" style="display:inline-block;width:70px;vertical-align:middle"><i style="width:${e.loreXp/need*100}%"></i></span> ${e.loreXp}/${need} to Lore ${e.lore+1}</dd>
-    <dt>Base value</dt><dd>${cr(baseWithLore(id))}${e.lore?` (${cr(d.baseValue)} + Lore)`:""}</dd>
+    ${(()=>{const b=loreBonus(id);return `<dt>Lore bonus</dt><dd>${b.lore?`<b>+${b.pct}%</b> (+${cr(b.cr)})`:"none yet"} <span class="tiny muted">· ${b.rate}% a level for ${RAR[d.rarity]} · Lore ${b.lore+1}: +${b.nextPct}% (+${cr(b.cr+b.nextCr)})</span></dd>`})()}
+    <dt>Base value</dt><dd>${cr(baseWithLore(id))}${e.lore?` (${cr(d.baseValue)} + ${cr(loreBonus(id).cr)} Lore)`:""}</dd>
     <dt>Acquired</dt><dd>${acquiredCount(e)} since ${fmtShort(e.firstSeen)}</dd><dt>On hand</dt><dd>${have}</dd>
     <dt>Sold</dt><dd>${e.lifetimeSold}${e.lifetimeRevenue?` · ${cr(e.lifetimeRevenue)}`:""}</dd>
     ${d.vehicle?"":`<dt>Found at</dt><dd>${foundAt(id).map(L=>esc(L.name)).join(", ")||"none of her Locations yet"}</dd>`}</dl>
@@ -1869,6 +1872,10 @@ const LORE_RATE={C:3,U:2,R:1.5,M:1};
 const CONDS=["Damaged","Worn","Fine","Pristine"];
 /** Base value with Lore: every Lore level adds a flat share of the original base value. */
 function baseWithLore(id){const d=itemDef(id);if(!d)return 0;const e=S.catalog[id];return r2(d.baseValue*(1+(e?.lore||0)*LORE_RATE[d.rarity]/100))}
+/** Lore bonus for a catalog item: percent and Credits now, and what the next level adds. */
+function loreBonus(id){const d=itemDef(id),e=S.catalog[id];if(!d)return {lore:0,pct:0,cr:0,nextPct:0,nextCr:0};const lv=e?.lore||0,rate=LORE_RATE[d.rarity];
+  return {lore:lv,rate,pct:r2(lv*rate),cr:r2(d.baseValue*lv*rate/100),nextPct:r2((lv+1)*rate),nextCr:r2(d.baseValue*rate/100),xp:e?.loreXp||0,need:2*(lv+1)}}
+const loreLine=id=>{const b=loreBonus(id);return `Lore ${b.lore}${b.lore?` · +${b.pct}% (+${cr(b.cr)})`:""}`};
 const trueValue=c=>r2(baseWithLore(c.itemId)*(COND[c.condition]??1));
 const priceFor=(itemId,cond)=>r2(baseWithLore(itemId)*(COND[cond]??1)*MARKUP[itemDef(itemId).rarity]*(1+SEB.pricePct()/100));
 const shelfPrice=c=>priceFor(c.itemId,c.condition);
