@@ -200,7 +200,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.14.1",MILESTONE=14;
+const APP="finderkeepers",VERSION="0.14.2",MILESTONE=14;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -1981,6 +1981,7 @@ function buyLot(id){
   commit();UI.modal={type:"lot",tier:lot.tier,got:got.map(g=>g.id)};render();
 }
 /* ---------------- planes: reputation, demand, ads ---------------- */
+const fmtRep=x=>(Math.floor(x*10)/10).toLocaleString();
 function repLevelUp(p){while((p.repXp||0)>=10*((p.rep||0)+1)){p.repXp-=10*((p.rep||0)+1);p.rep=(p.rep||0)+1;log(`FinderKeepers' Reputation on ${p.name} rose to ${p.rep}.`,"Shop")}}
 function adToday(p){if(isBurned(p))return 0;return (p.adQueue||[]).filter(a=>a.from<=S.date&&a.until>S.date).reduce((s,a)=>s+a.total/a.days,0)}
 function planeDemand(p){
@@ -2873,6 +2874,9 @@ const VIEWS={codex:codexView,
     <div class="row small"><span>Heat <b>${hv(p)}</b> / 100</span><span class="tag ${bc}">${band}</span>${isBurned(p)?`<span class="tag bad">Line closed until ${fmtShort(p.burnedUntil)}</span>`:""}</div>
     <div class="bar big heat"><i style="width:${p.heat}%"></i></div>
     <p class="tiny muted">Cool 0–24 · Warm 25–49 (rooms 10% harder) · Hot 50–74 (25% harder, one fewer job) · Burned 75+ (line closes ${c.heat.burnedDays} days: no jobs, no ads). A day with no job here cools ${c.heat.coolPerDay}.</p>
+    ${(()=>{const r=p.rep||0,xp=p.repXp||0,need=10*(r+1);return `<div class="row small" style="margin-top:10px"><span>Reputation <b>${r}</b></span><span class="muted">${fmtRep(xp)} / ${need} XP to ${r+1}</span></div>
+    <div class="bar big"><i style="width:${Math.min(100,xp/need*100)}%"></i></div>
+    <p class="tiny muted">Sales here build it (1 XP per 100 Cr; laundering jobs 2). Each level: +0.25 new customers a day and +${c.jobs.repWhispers}% Whispers here${r?` (now +${r*0.25} a day, +${r*c.jobs.repWhispers}%)`:""}. ${p.permit?"":"No permit here, so no sales yet. "}Declining a special request costs ${c.shop.declineRep}.</p>`})()}
     <div class="rail"></div>
     ${S.location.travel?`<p class="small"><span class="tag warn">Under way</span> to <b>${esc(planeName(S.location.travel.to))}</b>, arriving ${fmtTime(S.time+S.location.travel.left)} (${fmtDur(S.location.travel.left)}). She keeps working while the train travels.</p>
       <button class="btn small ghost" data-act="waitArrive">Wait until arrival</button>`:""}
@@ -2889,8 +2893,8 @@ const VIEWS={codex:codexView,
     <p class="tiny muted">The clock moves only when she acts or waits. Every ${S.shopCycleMinutes}-minute Shop Cycle the clock crosses runs: orders arrive open or closed, and walk-in sellers only while the shop is open.</p>
    </div>
    <div class="panel"><h3>Planes <span class="meta">${disc.length} found of ${S.planes.length}</span></h3>
-    <table><tr><th>Plane</th><th>Heat</th><th>Permit</th><th></th></tr>${disc.map(x=>`<tr><td>${esc(x.name)}${x.id===p.id?' <span class="tag">here</span>':""}${activeRumors(x.id).length?` <span class="tag ok" title="${esc(activeRumors(x.id).map(r=>[r.whispers&&`+${r.whispers}% Whispers`,r.leads&&`+${r.leads}% Leads`].filter(Boolean).join(", ")+` until ${fmtShort(r.until)}`).join("; "))}">rumor</span>`:""}${x.scouted&&x.id!==p.id?' <span class="tag">scouted</span>':""}${x.id!==p.id&&lineHolds(x)?` <span class="tag" title="Its jobs stay as she left them until then; crews can still run them">line holds to ${fmtShort(lineUntil(x))}</span> <button class="btn small ghost" data-act="lineFor" data-id="${x.id}">Jobs</button>`:""}${S.location.travel?.to===x.id?' <span class="tag warn">bound for</span>':""}</td><td>${hv(x)} <span class="tag ${isBurned(x)?"bad":heatBand(x.heat)[1]}">${isBurned(x)?"Burned":heatBand(x.heat)[0]}</span></td>
-     <td class="small">${x.permit?(x.permit.tier==="home"?"home":`${esc(x.permit.tier)} · to ${fmtShort(x.permit.expires)}`):`<button class="btn small ghost" data-act="permit" data-id="${x.id}">Permit · ${cr(permitCost(x.id))}</button>`}</td>
+    <table><tr><th>Plane</th><th>Heat</th><th>Rep</th><th>Permit</th><th></th></tr>${disc.map(x=>`<tr><td>${esc(x.name)}${x.id===p.id?' <span class="tag">here</span>':""}${activeRumors(x.id).length?` <span class="tag ok" title="${esc(activeRumors(x.id).map(r=>[r.whispers&&`+${r.whispers}% Whispers`,r.leads&&`+${r.leads}% Leads`].filter(Boolean).join(", ")+` until ${fmtShort(r.until)}`).join("; "))}">rumor</span>`:""}${x.scouted&&x.id!==p.id?' <span class="tag">scouted</span>':""}${x.id!==p.id&&lineHolds(x)?` <span class="tag" title="Its jobs stay as she left them until then; crews can still run them">line holds to ${fmtShort(lineUntil(x))}</span> <button class="btn small ghost" data-act="lineFor" data-id="${x.id}">Jobs</button>`:""}${S.location.travel?.to===x.id?' <span class="tag warn">bound for</span>':""}</td><td>${hv(x)} <span class="tag ${isBurned(x)?"bad":heatBand(x.heat)[1]}">${isBurned(x)?"Burned":heatBand(x.heat)[0]}</span></td>
+     <td class="small">${x.rep||0} <span class="tiny muted">${fmtRep(x.repXp||0)}/${10*((x.rep||0)+1)}</span></td><td class="small">${x.permit?(x.permit.tier==="home"?"home":`${esc(x.permit.tier)} · to ${fmtShort(x.permit.expires)}`):`<button class="btn small ghost" data-act="permit" data-id="${x.id}">Permit · ${cr(permitCost(x.id))}</button>`}</td>
      <td>${x.id!==p.id&&!S.location.travel?`<button class="btn small" data-act="hop" data-id="${x.id}" ${canHop(x.id)?`disabled title="${esc(canHop(x.id))}"`:""}>Hop</button>`:""}${nothingPersonalReady()&&x.heat>0?` <button class="btn small ghost" data-act="np" data-id="${x.id}" title="Nothing Personal: reset this plane's Heat to 0">Nothing Personal</button>`:""}</td></tr>`).join("")}</table>
     <label class="f" style="margin-top:10px">Chart a new plane (2 h, ${cfg().travel.hopMana} mana)</label>
     <div class="row"><select id="newPlane">${S.planes.filter(x=>!x.discovered).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>`<option value="${x.id}">${esc(x.name)} · ${permitTier(x.id)} permit ${cr(permitCost(x.id))}</option>`).join("")}</select><button class="btn small" data-act="hopNew" ${S.location.travel?"disabled":""}>Hop</button></div>
