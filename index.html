@@ -132,6 +132,7 @@ label.f{display:block;font-size:12.5px;color:var(--muted);margin:6px 0 2px}
 .loot.pile{min-height:60px;min-width:220px;max-width:340px;padding:6px;border:1px dashed var(--line);border-radius:4px}
 .loot.duffel{min-height:60px;width:150px;padding:6px;border:1px dashed #5fb3a5;border-radius:4px;background:rgba(63,107,69,.12)}
 .panel.inset{background:rgba(94,22,33,.12)}
+.mark{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:6px 0;background:rgba(32,32,36,.6)}
 .seller{border:1px solid var(--line);border-radius:6px;padding:10px;background:rgba(94,22,33,.15)}
 .ticket{position:relative;max-width:300px;height:92px;margin:6px 0 10px;border-radius:8px;background:linear-gradient(135deg,#17171a,#0b0b0d);border:2px solid var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 0 0 4px #0b0b0d,inset 0 0 0 5px rgba(214,181,122,.5)}
 .ticket span{font-family:Georgia,serif;font-style:italic;font-size:11px;color:var(--gold)}.ticket b{font-family:Georgia,serif;letter-spacing:.25em;color:var(--gold2);font-size:17px;text-shadow:0 1px 0 #3a2a14}
@@ -175,7 +176,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.12.0",MILESTONE="12a";
+const APP="finderkeepers",VERSION="0.12.1",MILESTONE="12b";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -216,7 +217,7 @@ const CARS=[
  {id:"hold",name:"The Hold",cost:25000,days:7,turnsOn:"Cooling for stolen goods, 30 copies"},
  {id:"atelier",name:"Atelier",cost:30000,days:10,turnsOn:"Repairs"},
  {id:"belfry",name:"Belfry Car",cost:20000,days:7,turnsOn:"Roost expansions for Les Chauves"},
- {id:"guild",name:"Guild Car",cost:45000,days:14,turnsOn:"Guild HQ: room for 4 crew Muets (2 without it); heists from Marks (milestone 12b)"},
+ {id:"guild",name:"Guild Car",cost:45000,days:14,turnsOn:"Guild HQ: room for 4 crew Muets (2 without it) and heists from Marks"},
  {id:"laundry",name:"La Blanchisserie",cost:30000,days:10,turnsOn:"Laundering marked cash: washer, dryer, UV scanner, sorter, strapping"},
  {id:"maproom",name:"Map Room",cost:20000,days:7,turnsOn:"Reveal \"?\" jobs with Intel from the train; +25% Whispers"},
  {id:"salon",name:"Le Salon Doré",cost:70000,days:14,turnsOn:"Weekly Golden Ticket auctions"},
@@ -257,11 +258,11 @@ const owned=id=>S.cards[id]||S.locations[id]||null;
 /** Sum of an effect type over every card she owns, at its current rank. */
 function cardVal(type){let v=0;for(const [id,o] of Object.entries(S?.cards||{})){const d=CAT.byId[id];if(d&&d.effect?.type===type)v+=(d.effect.values||[])[Math.min(o.rank,5)-1]||0}return v}
 /** Which effect types do something yet, and when the rest arrive. */
-/** Which effect types do something yet; the rest arrive with heists in milestone 12b. */
+/** Which effect types do something yet. */
 const WIRED={maxCharges:"now",refill:"now",memberCap:"now",cachetteSlots:"now",coolBonus:"now",nothingPersonal:"now",sweetSpot:"now","sweetSpot%":"now","strain%":"now",skeletonKey:"now","heat%":"now",
   "sellerOpen%":"now",orderIntelChance:"now",patience:"now",haggleMin:"now","returning%":"now",revealFloor:"now",coolRate:"now",startHeat:"now",natural20:"now",blindLots:"now",lotOdds:"now",flatcarCap:"now",vehicleCool:"now",whispers:"now",leads:"now",targetItems:"now",
   "ghostRoom%":"now","roomSuccess%":"now","muetCost%":"now",legworkIntel:"now",allBags:"now",duffel:"now",
-  daywalker:"12b",mistStep:"12b",insideMan:"12b",secondBag:"12b","doubleRoom%":"12b",heatComplication:"12b",heatClean:"12b",bonusFind:"12b"};
+  daywalker:"now",mistStep:"now",insideMan:"now",secondBag:"now","doubleRoom%":"now",heatComplication:"now",heatClean:"now",bonusFind:"now"};
 const wiredNote=t=>WIRED[t]==="now"?`<span class="tag ok">active</span>`:WIRED[t]?`<span class="tag">works from milestone ${WIRED[t]}${t==="legworkIntel"||t==="insideMan"?" (partly active now)":""}</span>`:"";
 /** The cards a pack type can hold. */
 function packPool(type){
@@ -338,6 +339,7 @@ const DEFAULT_SETTINGS={
  jobs:{lineDays:3,jobsMin:1,jobsMax:3,repWhispers:10,mapRoomWhispers:25,intWhispers:1,insideManLeads:10,sizeOdds:{C:[25,50,20,5,0],U:[15,40,30,13,2],R:[10,25,35,22,8],M:[5,15,30,30,20]},refillDays:3,revealIntel:1,planMin:15,packMin:10,heat:4,failHeat:8,intelMin:1,intelMax:2,markPct:20,markDays:7,crackPct:25,crackDays:2,intXp:3},
  loot:{coolSpot:25,coolOther:10,chestPct:15,lightFingers:10,fastHands:25,chestKinds:{lockbox:60,safe:30,crate:10},lootRarity:{C:[70,25,5,0],U:[50,35,13,2],R:[30,40,25,5],M:[15,35,35,15]},condition:{Damaged:15,Worn:35,Fine:40,Pristine:10}},
  permits:{autoRenew:false},
+ heists:{rooms:{C:3,U:4,R:5,M:6},supply:{C:50,U:150,R:400,M:1000},buyCost:{C:3,U:6,R:12,M:25},keyRolePct:70,compPct:65,bonusPct:10,bonusRole:5,crackMin:2,crackMax:5,blownCrack:25,blownShatter:10,getaway:60,getawayLookout:15,getawayBlown:20,messyHeat:10,messyCrack:25,vehiclePct:10,primaryIntel:{C:1,U:2,R:3,M:4},casingBase:70,casingHeat:5,sebCaseMin:120,heatClean:3,heatComp:8,heatBlown:20,heatPrimary:10,roomXp:10,compXp:5,primaryXp:25},
  guild:{starterCap:2,carCap:4,foundryCap:4,cost:{C:50,U:150,R:400},upkeep:1,mendCost:25,jobXp:5,baseDiff:{C:4,U:8,R:15,M:25},roleMatch:15,warmDiff:10,hotDiff:25,contractPct:15},
  intel:{whisperCost:2,leadCost:3,bigCost:6,whisperPct:100,leadPct:100,bigPct:150,rumorDays:5,bigDays:3,undiscoveredPct:10,scoutCost:1,freshCost:3,greaseCost:2,greaseHeat:15,rushCost:2,shakeCost:3},
  cash:{lootPct:12,richPct:35,bundleMin:20,bundleMax:120,fakePct:[5,10],loadMin:10,washCap:500,washMin:90,washManaPer:10,dryCap:500,dryMin:60,uvCap:1000,uvMin:20,sortCap:1000,sortMin:30,strapMin:5,tapeRoll:100,tapePrice:20,bicuFee:10,depositMin:30,depositXp:1,offersPerWeek:2,jobDays:[5,10],commission:[8,15],overage:[10,40],jobXp:3,dirtyLotPct:25,dirtyLot:{price:600,bundles:[4,8],fakePct:[15,25]}},
@@ -381,7 +383,15 @@ const SETTING_INFO={
  "guild.cost.C":["Common Muet (Cr and mana)",""],"guild.cost.U":["Uncommon Muet (Cr and mana)",""],"guild.cost.R":["Rare Muet (Cr and mana)",""],
  "guild.upkeep":["Mana a day per crew Muet",""],"guild.mendCost":["Atelier mending (Cr per day saved)","[default]"],"guild.jobXp":["Muet XP per job",""],
  "guild.baseDiff.C":["Base difficulty, Common",""],"guild.baseDiff.U":["Base difficulty, Uncommon",""],"guild.baseDiff.R":["Base difficulty, Rare",""],"guild.baseDiff.M":["Base difficulty, Mythic Rare",""],
- "guild.roleMatch":["Role match bonus (%)",""],"guild.warmDiff":["Warm: difficulty + (%)",""],"guild.hotDiff":["Hot: difficulty + (%)",""],
+ "guild.roleMatch":["Role match bonus (%)",""],"guild.contractPct":["Chance a heist with the Primary brings a Contract Pack (%)","[default]"],
+ "heists.supply.C":["Heist supplies, Common (Cr)",""],"heists.supply.U":["Heist supplies, Uncommon (Cr)",""],"heists.supply.R":["Heist supplies, Rare (Cr)",""],"heists.supply.M":["Heist supplies, Mythic Rare (Cr)",""],
+ "heists.buyCost.C":["Buy a Mark, Common (Intel)","[default]"],"heists.buyCost.U":["Buy a Mark, Uncommon (Intel)","[default]"],"heists.buyCost.R":["Buy a Mark, Rare (Intel)","[default]"],"heists.buyCost.M":["Buy a Mark, Mythic Rare (Intel)","[default]"],
+ "heists.keyRolePct":["Rooms that take a key role (%)","[default]"],"heists.compPct":["Failed rooms that are Complications (%)","[default]"],"heists.bonusPct":["Bonus find chance on a Clean room (%)","[default]"],"heists.bonusRole":["Bonus with a Ghost or Lookout aboard (+%)","[default]"],
+ "heists.crackMin":["Cracked days, least","[default]"],"heists.crackMax":["Cracked days, most","[default]"],"heists.blownCrack":["Blown: chance each Muet is cracked (%)","[default]"],"heists.blownShatter":["Blown: chance each Muet is shattered (%)","[default]"],
+ "heists.getaway":["Getaway odds (%)","[default]"],"heists.getawayLookout":["Getaway with a Lookout (+%)","[default]"],"heists.getawayBlown":["Getaway after a Blown room (−%)","[default]"],"heists.messyHeat":["Messy getaway Heat",""],"heists.messyCrack":["Messy getaway: chance one Muet is cracked (%)","[default]"],
+ "heists.vehiclePct":["Primary is a vehicle at Rare and Mythic Rare Locations (%)","[default]"],"heists.casingBase":["Casing odds base (%)","[default]"],"heists.casingHeat":["Failed casing Heat (before rarity)",""],"heists.sebCaseMin":["Seb casing a Mark herself (min)",""],
+ "heists.heatClean":["Heat: Clean room",""],"heists.heatComp":["Heat: Complication",""],"heists.heatBlown":["Heat: Blown room",""],"heists.heatPrimary":["Heat: Primary taken (extra)",""],
+ "heists.roomXp":["Muet XP: cleared room",""],"heists.compXp":["Muet XP: Complication",""],"heists.primaryXp":["Muet XP: Primary taken",""],"guild.warmDiff":["Warm: difficulty + (%)",""],"guild.hotDiff":["Hot: difficulty + (%)",""],
  "shop.baseDemand":["Shop base demand (orders a day)",""],
  "shop.sellerPct":["Chance a seller walks in each Shop Cycle (%)",""],
  "shop.sellerWaitMin":["Minutes a seller waits at the counter","[default]"],
@@ -477,7 +487,7 @@ function freshState(startDate){
     locations:{"corner-pawnshop":{rank:1},"merchants-warehouse":{rank:1}},
     planes:PCAT.planes.map(p=>({id:p.id,name:p.name,discovered:!!p.home,permit:p.home?{tier:"home",cost:0,expires:null}:null,heat:0,burnedUntil:null,rep:0,repXp:0,returning:0,adQueue:[],jobs:[]})),
     location:{planeId:(PCAT.planes.find(p=>p.home)||PCAT.planes[0]).id,travel:null},
-    jobsOut:[],reports:[],marks:[],chests:[],
+    jobsOut:[],reports:[],marks:[],chests:[],heists:[],casings:[],
     copies:{},catalog:{},blindLots:[],orders:[],consignments:[],
     members:{count:0,cap:10},sellerVisit:null,
     guild:{slots:1,muets:[],seq:0,history:[]},
@@ -503,6 +513,8 @@ function migrate(s){
   s.meta.version=VERSION;s.daily=s.daily||{};s.shop=s.shop||{sellerSeq:0,orderSeq:0,custSeq:0};
   if(!s.blindLotsRolled){const keep=S;S=s;try{rollBlindLots()}finally{S=keep}}
   const here=s.planes.find(p=>p.id===s.location.planeId);if(here&&!(here.jobs||[]).length&&!here.jobsRolled){here.jobsRolled=true;const keep=S;S=s;try{rollJobs(here.id)}finally{S=keep}}
+  if((s.marks||[]).some(m=>!m.rooms)){const keep=S;S=s;try{for(const m of s.marks)if(!m.rooms)rollMarkRooms(m)}finally{S=keep}}
+  s.heists=s.heists||[];s.casings=s.casings||[];
   return s;
 }
 
@@ -793,15 +805,18 @@ function endDay(){
     if(S.sellerVisit)sellerLeaves("closing time");
     // 1. Picks
     {const p=S.seb.picks,before=p.charges;p.charges=Math.min(p.max,p.charges+p.refill);sec("Picks",[p.charges>before?`Picks recharged: ${before} → ${p.charges} of ${p.max}.`:`Picks full: ${p.charges} of ${p.max}.`])}
-    // 2. Heat
+    // 2. Heat (a plane with a heist under way doesn't cool)
+    for(const h of S.heists||[])S.theftToday[h.planeId]=true;
     {const L=[];for(const p of S.planes.filter(p=>p.discovered)){
         if(p.heat>=c.heat.burnedAt&&!p.burnedUntil){p.burnedUntil=addDays(next,c.heat.burnedDays);L.push(`${p.name} is Burned: the line is closed until ${fmtShort(p.burnedUntil)}.`)}
         if(!S.theftToday[p.id]&&p.heat>0){const b=hv(p);const cool=c.heat.coolPerDay+SEB.extraCool()+cardVal("coolBonus");p.heat=Math.max(0,p.heat-cool);L.push(`${p.name}: no theft today, Heat ${b} → ${hv(p)}${cool!==c.heat.coolPerDay?` (−${cool}: DEX and cards)`:""}.`)}
         if(p.burnedUntil&&p.burnedUntil<=next){p.burnedUntil=null;L.push(`${p.name}'s line is open again.`)}}
       sec("Heat",L.length?L:[`No Heat to cool. ${planeName(S.location.planeId)} is ${heatBand(cur().heat)[0]} (${hv(cur())}).`])}
     // 3. Jobs: last morning's unpacked hauls pack themselves, then tonight's jobs resolve
-    {const A=[];for(const rp of [...(S.reports||[])])A.push(...finishReport(rp.id,true));sec("Unpacked hauls",A)}
+    {const A=[];for(const rp of [...(S.reports||[])].filter(r=>r.kind!=="heist"))A.push(...finishReport(rp.id,true));sec("Unpacked hauls",A)}
     sec("Jobs",resolveJobs(day,next));
+    // 4. Casings and heists
+    sec("Heists",resolveHeists(day,next));
     // 4. Weekly
     {const n=daysBetween(S.startDate,next);if(n>0&&n%7===0){const lots=rollBlindLots();const W=[`New Blind Lots: ${lots.map(l=>l.tier).join(", ")}.`];if(hasCar("laundry")){const of=rollCashOffers()||[];if(of.length)W.push(`Laundering board: ${plural(of.length,"new offer")}.`)}sec("Weekly",W);if(hasCar("salon")){const A=runAuction(day);if(A.length)sec("Le Salon Doré",A)}}}
     {const B=runBuyItNow(day);if(B.length)sec("Showcase Garage",B)}
@@ -891,7 +906,7 @@ function snapshotMD(){
   `- Shelf ${placeCount("shelf")} · consignments ${S.consignments.length}/${SEB.consignSlots()} · orders ${S.orders.length} (${S.orders.filter(orderReady).length} ready) · Golden Ticket ${S.members.count}/${S.members.cap}`,
   `- Blind Lots this week: ${(S.blindLots||[]).map(l=>l.tier).join(", ")||"none"}`,"",
   `## Les Muets`,`- ${S.guild.muets.length}/${muetCap()} Muets: ${S.guild.muets.map(m=>`${m.codename} (${GRADES[m.grade].name} ${m.role}, L${m.level}, ${m.traits.join(" + ")}${m.status!=="ready"?`, ${m.status}`:""})`).join("; ")||"none"}`,
-  `- Jobs on this line: ${(p.jobs||[]).map(j=>`${jobName(j)}${jobUsed(j)?" (used)":""}`).join(", ")||"none"} · out tonight: ${(S.jobsOut||[]).map(o=>locDef(o.locationId).name).join(", ")||"none"} · hauls to pack: ${(S.reports||[]).length} · chests: ${(S.chests||[]).length} · Marks: ${(S.marks||[]).length}`,"",
+  `- Jobs on this line: ${(p.jobs||[]).map(j=>`${jobName(j)}${jobUsed(j)?" (used)":""}`).join(", ")||"none"} · out tonight: ${(S.jobsOut||[]).map(o=>locDef(o.locationId).name).join(", ")||"none"} · hauls to pack: ${(S.reports||[]).length} · chests: ${(S.chests||[]).length} · Marks: ${(S.marks||[]).length} · heists: ${(S.heists||[]).map(h=>`${locDef(h.locationId).name} (${h.status==="getaway"?"getaway":`room ${h.next+1}/${h.mark.rooms.length}`})`).join(", ")||"none"}`,"",
   `## Cards`,`- ${Object.entries(S.cards).map(([id,c])=>`${cardName(id)} (rank ${c.rank})`).join(", ")}`,
   `- Locations: ${Object.entries(S.locations).map(([id,l])=>`${cardName(id)} (rank ${l.rank})`).join(", ")}`,
   `- Golden Ticket members ${S.members.count}/${S.members.cap}`,
@@ -1116,6 +1131,7 @@ const ROLES=["Cracksman","Ghost","Muscle","Face","Lookout"];
 const ROLE_INFO={Cracksman:"Vault doors, safes, rune-sealed archives",Ghost:"Camera halls, laser corridors, wards",Muscle:"Guard posts, anything near a dragon",Face:"Front desks, galas, auction floors",Lookout:"Rooftops, patrol routes, the way out"};
 const GRADES={C:{name:"Common",level:1,traits:[1,1],marble:"white"},U:{name:"Uncommon",level:3,traits:[1,2],marble:"veined grey"},R:{name:"Rare",level:5,traits:[2,2],marble:"black with gold veins"}};
 const TRAITS={"Fast Hands":"25% chance of +1 item per Secondary Target","Quiet Feet":"−1 Heat per room","Silver Tongue":"+1 Intel per job or heist","Heavy Lifter":"+1 row on the main bag","Light Fingers":"+10% chest chance per item slot","Brittle":"−5% success; costs half to make"};
+const aN=w=>(/^[aeiou]/i.test(w)?"an ":"a ")+w;
 const RAR_HEAT={C:1,U:1.25,R:1.5,M:2};
 const CHESTS={lockbox:{name:"Lockbox",locks:1,n:[1,2],size:"1x1",est:1.5},safe:{name:"Safe",locks:2,n:[2,4],size:"2x2",est:3},crate:{name:"Sealed Crate",locks:3,n:[3,5],size:"2x2",est:4}};
 const CHEST_VAL={C:40,U:120,R:400,M:1500};
@@ -1132,7 +1148,7 @@ const muets=()=>S.guild.muets;
 const muetBy=id=>S.guild.muets.find(m=>m.id===id);
 const muetCap=()=>hasCar("guild")?G().carCap+builtCount("foundry")*G().foundryCap:G().starterCap;
 const muetReady=m=>m.status==="ready";
-const crewsBusy=()=>(S.jobsOut||[]).length;
+const crewsBusy=()=>(S.jobsOut||[]).length+(S.heists||[]).length+(S.casings||[]).length;
 const crewsFree=()=>Math.max(0,SEB.crewSlots()-crewsBusy());
 const xpToNext=m=>50*m.level;
 function muetPrice(grade){const off=Math.min(90,cardVal("muetCost%"))/100,c=G().cost[grade]||50;return {cr:r2(c*(1-off)),mana:Math.round(c*(1-off))}}
@@ -1229,8 +1245,8 @@ function rollSlot(L,rank,planeId,lf,label){
   if(rng(label+"chest")<(cfg().loot.chestPct+cfg().loot.lightFingers*lf)/100){const ch=makeChestRoll(L,rank,planeId,label);return {fid,itemId:"chest:"+ch.kind,chest:ch}}
   const it=rollItemFor(L,rank,label);if(!it)return null;return {fid,itemId:it.id,cond:rollCondition(label+"c")}}
 /** One Secondary Target's loot. */
-function rollTarget(L,rank,planeId,crew,label){
-  const kind=pickTargetKind(L),K=TKINDS[kind],[a,b]=K.slots;let n=a+Math.floor(rng(label+"s")*(b-a+1))+rollCount(cardVal("targetItems")/100,label+"dp");
+function rollTarget(L,rank,planeId,crew,label,forceKind){
+  const kind=forceKind||pickTargetKind(L),K=TKINDS[kind],[a,b]=K.slots;let n=a+Math.floor(rng(label+"s")*(b-a+1))+rollCount(cardVal("targetItems")/100,label+"dp");
   for(const m of crew)if(m.traits.includes("Fast Hands")&&rng(label+"fh"+m.id)<cfg().loot.fastHands/100)n++;
   const lf=crew.filter(m=>m.traits.includes("Light Fingers")).length,out=[];
   for(let i=0;i<n;i++){const s=rollSlot(L,rank,planeId,lf,label+"i"+i);if(s)out.push(s)}return {kind,name:K.name,found:out}}
@@ -1243,8 +1259,8 @@ function jobHeat(base,L,crew){
   let h=base*RAR_HEAT[L.rarity];const pct=Math.min(90,SEB.heatPct()+cardVal("heat%"));h*=1-pct/100;
   h-=crew.filter(m=>m.traits.includes("Quiet Feet")).length;return Math.max(0,r2(h))}
 
-/* ---------------- Marks (heists from Marks arrive in milestone 12b) ---------------- */
-function addMark(planeId,locationId,why){const m={id:`mk${Date.now().toString(36)}${S.rngN}`,planeId,locationId,rank:S.locations[locationId]?.rank||1,created:S.date,expires:addDays(S.date,J().markDays),source:why};(S.marks||(S.marks=[])).push(m);return m}
+/* ---------------- Marks (rooms are rolled in the heist module below) ---------------- */
+function addMark(planeId,locationId,why){const m={id:`mk${Date.now().toString(36)}${S.rngN}`,planeId,locationId,rank:S.locations[locationId]?.rank||1,created:S.date,expires:addDays(S.date,J().markDays),source:why};rollMarkRooms(m);(S.marks||(S.marks=[])).push(m);return m}
 
 /* ---------------- End Day: jobs ---------------- */
 function resolveJobs(day,next){
@@ -1263,8 +1279,8 @@ function resolveJobs(day,next){
       let mark=null;if(rng("jobMark")<J().markPct/100)mark=addMark(o.planeId,o.locationId,"job");
       const rows=mainRows(crew),duf=duffelCap();
       S.reports.push({id:`rp${Date.now().toString(36)}${S.rngN}`,kind:"job",date:next,planeId:o.planeId,locationId:o.locationId,names,muets:o.muets,targets:targets.map(t=>t.name),found,
-        bag:{rows,cols:6,placed:[]},duffel:duf?{cap:duf,fids:[]}:null,intel,mark:!!mark});
-      const line=`${names} cleaned out ${targets.map(t=>`a ${t.name.toLowerCase()}`).join(" and ")} at ${Lc.name}, ${p.name}: ${plural(found.length,"thing")} to pack. +${intel} Intel.${mark?` They came back with a Mark: ${Lc.name} on ${p.name}.`:""}`;
+        bag:{rows,cols:6,placed:[]},bag2:null,duffel:duf?{cap:duf,fids:[]}:null,intel,mark:!!mark});
+      const line=`${names} cleaned out ${targets.map(t=>aN(t.name.toLowerCase())).join(" and ")} at ${Lc.name}, ${p.name}: ${plural(found.length,"thing")} to pack. +${intel} Intel.${mark?` They came back with a Mark: ${Lc.name} on ${p.name}.`:""}`;
       L.push(line);log(line,"Jobs");S.guild.history.unshift({date:next,kind:"job",where:`${Lc.name}, ${p.name}`,names,ok:true,got:[]});
     }else{
       addHeat(o.planeId,jobHeat(J().failHeat,Lc,crew),`a failed job at ${Lc.name}`);
@@ -1283,32 +1299,33 @@ const fOf=(rep,fid)=>rep.found.find(f=>f.fid===fid);
 function mainRows(crew){return 4+crew.filter(m=>m.role==="Muscle").length+crew.filter(m=>m.traits.includes("Heavy Lifter")).length+SEB.extraRows()+cardVal("allBags")}
 function duffelCap(){const d=cardVal("duffel");return d?d+4*cardVal("allBags"):0}
 const inDuffel=(rep,fid)=>!!rep.duffel?.fids.includes(fid);
-const placedOf=(rep,fid)=>rep.bag.placed.find(p=>p.fid===fid);
-const pileOf=rep=>rep.found.filter(f=>!placedOf(rep,f.fid)&&!inDuffel(rep,f.fid));
-function bagCells(rep){const g=[];for(let y=0;y<rep.bag.rows;y++)g.push(new Array(rep.bag.cols).fill(null));
-  for(const pl of rep.bag.placed){const f=fOf(rep,pl.fid);if(!f)continue;const s=sizeOf(f.itemId),w=pl.rot?s.h:s.w,h=pl.rot?s.w:s.h;for(let y=pl.y;y<pl.y+h;y++)for(let x=pl.x;x<pl.x+w;x++)if(g[y])g[y][x]=pl.fid}return g}
-function bagFits(rep,itemId,x,y,rot,ignore){const s=sizeOf(itemId),w=rot?s.h:s.w,h=rot?s.w:s.h;if(x<0||y<0||x+w>rep.bag.cols||y+h>rep.bag.rows)return false;const g=bagCells(rep);
-  for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)if(g[yy][xx]&&g[yy][xx]!==ignore)return false;return true}
-function placeFound(rep,fid,x,y,rot){const f=fOf(rep,fid);if(!f||!bagFits(rep,f.itemId,x,y,rot,fid))return false;
-  if(rep.duffel)rep.duffel.fids=rep.duffel.fids.filter(z=>z!==fid);const pl=placedOf(rep,fid);if(pl){pl.x=x;pl.y=y;pl.rot=!!rot}else rep.bag.placed.push({fid,x,y,rot:!!rot});return true}
+const gridsOf=rep=>[rep.bag,rep.bag2].filter(Boolean);
+function findPl(rep,fid){const gs=gridsOf(rep);for(let gi=0;gi<gs.length;gi++){const pl=gs[gi].placed.find(p=>p.fid===fid);if(pl)return {gi,g:gs[gi],pl}}return null}
+const placedOf=(rep,fid)=>findPl(rep,fid)?.pl;
+const pileOf=rep=>rep.found.filter(f=>!placedOf(rep,f.fid)&&!inDuffel(rep,f.fid)&&!f.vehicle);
+function bagCells(rep,g){const c=[];for(let y=0;y<g.rows;y++)c.push(new Array(g.cols).fill(null));
+  for(const pl of g.placed){const f=fOf(rep,pl.fid);if(!f)continue;const s=sizeOf(f.itemId),w=pl.rot?s.h:s.w,h=pl.rot?s.w:s.h;for(let y=pl.y;y<pl.y+h;y++)for(let x=pl.x;x<pl.x+w;x++)if(c[y])c[y][x]=pl.fid}return c}
+function bagFits(rep,gi,itemId,x,y,rot,ignore){const g=gridsOf(rep)[gi];if(!g)return false;const s=sizeOf(itemId),w=rot?s.h:s.w,h=rot?s.w:s.h;if(x<0||y<0||x+w>g.cols||y+h>g.rows)return false;const c=bagCells(rep,g);
+  for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)if(c[yy][xx]&&c[yy][xx]!==ignore)return false;return true}
+function unpack(rep,fid){for(const g of gridsOf(rep))g.placed=g.placed.filter(p=>p.fid!==fid);if(rep.duffel)rep.duffel.fids=rep.duffel.fids.filter(z=>z!==fid)}
+function placeFound(rep,gi,fid,x,y,rot){const f=fOf(rep,fid);if(!f||f.vehicle||!bagFits(rep,gi,f.itemId,x,y,rot,fid))return false;unpack(rep,fid);gridsOf(rep)[gi].placed.push({fid,x,y,rot:!!rot});return true}
 function toDuffel(rep,fid){const f=fOf(rep,fid);if(!f?.cash||!rep.duffel)return false;if(inDuffel(rep,fid))return true;if(rep.duffel.fids.length>=rep.duffel.cap)return false;
-  rep.bag.placed=rep.bag.placed.filter(p=>p.fid!==fid);rep.duffel.fids.push(fid);return true}
-function unpack(rep,fid){rep.bag.placed=rep.bag.placed.filter(p=>p.fid!==fid);if(rep.duffel)rep.duffel.fids=rep.duffel.fids.filter(z=>z!==fid)}
-function rotateFound(rep,fid){const pl=placedOf(rep,fid),f=fOf(rep,fid);if(!pl||!f)return;if(bagFits(rep,f.itemId,pl.x,pl.y,!pl.rot,fid)){pl.rot=!pl.rot;commit();render()}else toast("No room to rotate it there")}
+  unpack(rep,fid);rep.duffel.fids.push(fid);return true}
+function rotateFound(rep,fid){const P=findPl(rep,fid),f=fOf(rep,fid);if(!P||!f)return;if(bagFits(rep,P.gi,f.itemId,P.pl.x,P.pl.y,!P.pl.rot,fid)){P.pl.rot=!P.pl.rot;commit();render()}else toast("No room to rotate it there")}
 /** Highest value first; cash into the duffel first. */
 function autoPack(rep){
-  const pile=pileOf(rep).sort((a,b)=>foundValue(b)-foundValue(a));let n=0;
-  for(const f of pile.filter(f=>f.cash))if(toDuffel(rep,f.fid))n++;
+  let n=0;for(const f of pileOf(rep).filter(f=>f.cash))if(toDuffel(rep,f.fid))n++;
   for(const f of pileOf(rep).sort((a,b)=>foundValue(b)-foundValue(a))){let done=false;
-    for(let y=0;y<rep.bag.rows&&!done;y++)for(let x=0;x<rep.bag.cols&&!done;x++)for(const rot of [false,true])if(!done&&bagFits(rep,f.itemId,x,y,rot)){placeFound(rep,f.fid,x,y,rot);done=true;n++}}
+    gridsOf(rep).forEach((g,gi)=>{for(let y=0;y<g.rows&&!done;y++)for(let x=0;x<g.cols&&!done;x++)for(const rot of [false,true])if(!done&&bagFits(rep,gi,f.itemId,x,y,rot)){placeFound(rep,gi,f.fid,x,y,rot);done=true;n++}})}
   return n}
-const bagUsed=rep=>rep.bag.placed.reduce((a,p)=>{const s=sizeOf(fOf(rep,p.fid)?.itemId);return a+s.w*s.h},0);
-const bagValue=rep=>[...rep.bag.placed.map(p=>p.fid),...(rep.duffel?.fids||[])].reduce((a,fid)=>a+foundValue(fOf(rep,fid)||{}),0);
+const packedFids=rep=>[...gridsOf(rep).flatMap(g=>g.placed.map(p=>p.fid)),...(rep.duffel?.fids||[])];
+const bagUsed=(rep,g)=>g.placed.reduce((a,p)=>{const s=sizeOf(fOf(rep,p.fid)?.itemId);return a+s.w*s.h},0);
+const bagValue=rep=>packedFids(rep).reduce((a,fid)=>a+foundValue(fOf(rep,fid)||{}),0);
 /** Bring the bags aboard: items to cooling spots (hot), chests to the chest shelf, cash to dirty cash. Anything left in the pile is lost. */
 function finishReport(id,auto){
   const rep=repBy(id);if(!rep)return [];
   if(auto)autoPack(rep);else act(J().packMin,()=>{});
-  const took=[...rep.bag.placed.map(p=>p.fid),...(rep.duffel?.fids||[])].map(fid=>fOf(rep,fid)).filter(Boolean);
+  const took=packedFids(rep).map(fid=>fOf(rep,fid)).filter(Boolean);
   const lost=pileOf(rep);let toC=0,toH=0,toV=0,cashN=0,chests=0;const names=[];
   for(const f of took){
     if(f.cash){cashN+=addBundle(f.cash);continue}
@@ -1379,17 +1396,17 @@ function chestShelf(){
 /* ---------------- drag and drop: pile ↔ bag ↔ duffel ---------------- */
 let drag=null;
 function dragStart(ev,src){
-  const rep=repBy(src.rid),f=rep&&fOf(rep,src.fid);if(!f)return;const pl=placedOf(rep,src.fid),cell=40;
+  const rep=repBy(src.rid),f=rep&&fOf(rep,src.fid);if(!f||f.vehicle)return;const pl=placedOf(rep,src.fid),cell=40;
   const el=document.createElement("div");el.className="dghost "+RCLS[itemDef(f.itemId)?.rarity||"C"];document.body.appendChild(el);
   drag={...src,itemId:f.itemId,rot:pl?pl.rot:false,el,cell,offX:0,offY:0,sx:ev.clientX,sy:ev.clientY,moved:false};el.style.display="none";
   if(pl){const r=ev.target.closest("[data-placed]").getBoundingClientRect();drag.offX=Math.floor((ev.clientX-r.left)/cell);drag.offY=Math.floor((ev.clientY-r.top)/cell)}
   sizeGhost();moveGhost(ev)}
 function sizeGhost(){const s=sizeOf(drag.itemId),w=drag.rot?s.h:s.w,h=drag.rot?s.w:s.h;drag.offX=Math.min(drag.offX,w-1);drag.offY=Math.min(drag.offY,h-1);drag.el.style.width=w*drag.cell+"px";drag.el.style.height=h*drag.cell+"px";drag.el.innerHTML=itemIcon(drag.itemId)}
 function overEl(ev,id){const g=$("#"+id);if(!g)return null;const r=g.getBoundingClientRect();return ev.clientX>=r.left&&ev.clientY>=r.top&&ev.clientX<=r.right&&ev.clientY<=r.bottom?r:null}
-function dropCell(ev,d=drag){const r=overEl(ev,"bag-"+d.rid);if(!r)return null;return {x:Math.floor((ev.clientX-r.left)/d.cell)-d.offX,y:Math.floor((ev.clientY-r.top)/d.cell)-d.offY}}
+function dropCell(ev,d=drag){const rep=repBy(d.rid);if(!rep)return null;const n=gridsOf(rep).length;for(let gi=0;gi<n;gi++){const r=overEl(ev,`bag-${d.rid}-${gi}`);if(r)return {gi,x:Math.floor((ev.clientX-r.left)/d.cell)-d.offX,y:Math.floor((ev.clientY-r.top)/d.cell)-d.offY}}return null}
 function moveGhost(ev){if(!drag)return;if(!drag.moved&&Math.hypot(ev.clientX-drag.sx,ev.clientY-drag.sy)>4){drag.moved=true;drag.el.style.display="flex"}
   drag.el.style.left=(ev.clientX-drag.offX*drag.cell-drag.cell/2)+"px";drag.el.style.top=(ev.clientY-drag.offY*drag.cell-drag.cell/2)+"px";
-  const c=dropCell(ev),rep=repBy(drag.rid);drag.el.classList.toggle("bad",!!c&&!!rep&&!bagFits(rep,drag.itemId,c.x,c.y,drag.rot,drag.fid))}
+  const c=dropCell(ev),rep=repBy(drag.rid);drag.el.classList.toggle("bad",!!c&&!!rep&&!bagFits(rep,c.gi,drag.itemId,c.x,c.y,drag.rot,drag.fid))}
 document.addEventListener("pointerdown",ev=>{if(ev.button!==0)return;const t=ev.target.closest("[data-found],[data-placed],[data-duf]");if(!t)return;
   const [rid,fid]=(t.dataset.found||t.dataset.placed||t.dataset.duf).split("|");ev.preventDefault();dragStart(ev,{rid,fid})});
 document.addEventListener("pointermove",ev=>{if(drag){moveGhost(ev);hideTip();return}
@@ -1402,7 +1419,7 @@ function hideTip(){const tip=$("#tip");if(tip)tip.style.display="none"}
 document.addEventListener("pointerdown",hideTip,true);
 document.addEventListener("pointerup",ev=>{if(!drag)return;const d=drag;drag=null;d.el.remove();if(!d.moved)return;const rep=repBy(d.rid);if(!rep)return;
   if(overEl(ev,"duf-"+d.rid)){if(toDuffel(rep,d.fid)){commit();render()}else toast(fOf(rep,d.fid)?.cash?"The duffel is full":"The duffel only takes cash");return}
-  const c=dropCell(ev,d);if(c){if(placeFound(rep,d.fid,c.x,c.y,d.rot)){commit();render()}else toast("It doesn't fit there");return}
+  const c=dropCell(ev,d);if(c){if(placeFound(rep,c.gi,d.fid,c.x,c.y,d.rot)){commit();render()}else toast("It doesn't fit there");return}
   if(overEl(ev,"pile-"+d.rid)&&(placedOf(rep,d.fid)||inDuffel(rep,d.fid))){unpack(rep,d.fid);commit();render()}});
 document.addEventListener("keydown",ev=>{if(drag&&(ev.key==="r"||ev.key==="R")){drag.rot=!drag.rot;sizeGhost();ev.preventDefault()}});
 document.addEventListener("contextmenu",ev=>{const p=ev.target.closest("[data-placed]");if(p){ev.preventDefault();const [rid,fid]=p.dataset.placed.split("|");const rep=repBy(rid);if(rep)rotateFound(rep,fid)}});
@@ -1415,19 +1432,26 @@ function muetLine(m){return `${marbleChip(m.grade)}<b>${esc(m.codename)}</b> <sp
 function foundTile(rep,f,where){const d=itemDef(f.itemId),s=sizeOf(f.itemId),attr=where==="pile"?`data-found="${rep.id}|${f.fid}"`:`data-duf="${rep.id}|${f.fid}"`;
   const tip2=f.cash?`${bundleBills(f.cash)} marked bills · 1×1 · launder before spending`:f.chest?`${f.chest.locks.length} lock${f.chest.locks.length===1?"":"s"} · ${s.w}×${s.h} · opened aboard in Le Comptoir`:`${RAR[d.rarity]} · ${s.w}×${s.h} · ${cr(baseWithLore(f.itemId))} base · condition ?`;
   return `<div class="lit ${RCLS[d?.rarity||"C"]}" ${attr} style="width:${s.w*34}px;height:${s.h*34}px" data-tip="${esc(foundName(f))}" data-tip2="${esc(tip2)}">${itemIcon(f.itemId)}</div>`}
-function reportView(rep){
-  const cell=40,pile=pileOf(rep),L=locDef(rep.locationId);
-  return `<div class="panel rep" style="grid-column:1/-1"><h3>Morning report · ${esc(L.name)} <span class="meta">${esc(planeName(rep.planeId))} · ${esc(rep.names)} · ${fmtShort(rep.date)}</span></h3>
-   <p class="small"><span class="tag ok">Clean</span> They cleaned out ${rep.targets.map(t=>`a ${esc(t.toLowerCase())}`).join(" and ")}: ${plural(rep.found.length,"thing")}. +${rep.intel} Intel${rep.mark?`, and a Mark`:""}.</p>
-   <div class="packrow">
-    <div><h4 class="small">Found <span class="tiny muted">${pile.length} left in the room</span></h4><div class="loot pile" id="pile-${rep.id}">${pile.length?pile.map(f=>foundTile(rep,f,"pile")).join(""):`<span class="tiny muted">Everything's packed.</span>`}</div></div>
-    <div><h4 class="small">Main bag <span class="tiny muted">${bagUsed(rep)} / ${rep.bag.rows*rep.bag.cols} cells</span></h4>
-     <div id="bag-${rep.id}" class="pgrid" style="width:${rep.bag.cols*cell+2}px;height:${rep.bag.rows*cell+2}px;--cell:${cell}px">
-      ${rep.bag.placed.map(pl=>{const f=fOf(rep,pl.fid);if(!f)return "";const d=itemDef(f.itemId),s=sizeOf(f.itemId),w=pl.rot?s.h:s.w,h=pl.rot?s.w:s.h;
-        return `<div class="pit ${RCLS[d?.rarity||"C"]}" data-placed="${rep.id}|${f.fid}" style="left:${pl.x*cell+1}px;top:${pl.y*cell+1}px;width:${w*cell-2}px;height:${h*cell-2}px" data-tip="${esc(foundName(f))}" data-tip2="${esc(`${s.w}×${s.h} · ~${cr(foundValue(f))}`)}">${itemIcon(f.itemId)}</div>`}).join("")}</div></div>
+function gridHtml(rep,g,gi,label){const cell=40;
+  return `<div><h4 class="small">${label} <span class="tiny muted">${g.cols}×${g.rows} · ${bagUsed(rep,g)} / ${g.rows*g.cols} cells</span></h4>
+   <div id="bag-${rep.id}-${gi}" class="pgrid" style="width:${g.cols*cell+2}px;height:${g.rows*cell+2}px;--cell:${cell}px">
+    ${g.placed.map(pl=>{const f=fOf(rep,pl.fid);if(!f)return "";const d=itemDef(f.itemId),s=sizeOf(f.itemId),w=pl.rot?s.h:s.w,h=pl.rot?s.w:s.h;
+      return `<div class="pit ${RCLS[d?.rarity||"C"]}" data-placed="${rep.id}|${f.fid}" style="left:${pl.x*cell+1}px;top:${pl.y*cell+1}px;width:${w*cell-2}px;height:${h*cell-2}px" data-tip="${esc(foundName(f))}" data-tip2="${esc(`${s.w}×${s.h} · ~${cr(foundValue(f))}`)}">${itemIcon(f.itemId)}</div>`}).join("")}</div></div>`}
+function packArea(rep){const pile=pileOf(rep),veh=rep.found.filter(f=>f.vehicle);
+  return `<div class="packrow">
+    <div><h4 class="small">Found <span class="tiny muted">${pile.length} left in the room</span></h4><div class="loot pile" id="pile-${rep.id}">${pile.length?pile.map(f=>foundTile(rep,f,"pile")).join(""):`<span class="tiny muted">Nothing left to pack.</span>`}</div>
+     ${veh.length?`<p class="tiny">${veh.map(f=>`<span class="tag ok">${esc(itemDef(f.itemId).name)}</span>`).join(" ")} rides home on a flatcar, not in a bag.</p>`:""}</div>
+    ${gridHtml(rep,rep.bag,0,"Main bag")}
+    ${rep.bag2?gridHtml(rep,rep.bag2,1,"Bagman's bag"):""}
     ${rep.duffel?`<div><h4 class="small">Duffel Bag <span class="tiny muted">${rep.duffel.fids.length} / ${rep.duffel.cap} bundles</span></h4><div id="duf-${rep.id}" class="loot duffel">${rep.duffel.fids.map(fid=>{const f=fOf(rep,fid);return f?foundTile(rep,f,"duf"):""}).join("")||`<span class="tiny muted">Cash only.</span>`}</div></div>`:""}</div>
-   <div class="row" style="margin-top:8px;gap:6px"><button class="btn small ghost" data-act="autoPack" data-id="${rep.id}">Auto-pack (most valuable first)</button><button class="btn small" data-act="finishRep" data-id="${rep.id}">Bring it aboard · ${fmtDur(J().packMin)}</button><span class="tiny muted">~${cr(bagValue(rep))} packed</span></div>
-   <p class="tiny muted">Drag finds into the bag. <b>R</b> rotates while dragging; right-click rotates in place; double-click takes it back out.${rep.duffel?" Cash bundles can go in the duffel.":""} Whatever's still in the room when she brings the bag aboard is left behind; at End Day, an unpacked report packs itself, most valuable first.</p></div>`}
+   <p class="tiny muted">Drag finds into a bag. <b>R</b> rotates while dragging; right-click rotates in place; double-click takes it back out.${rep.duffel?" Cash bundles can go in the duffel.":""} ~${cr(bagValue(rep))} packed.</p>`}
+function reportView(rep){
+  const L=locDef(rep.locationId);
+  return `<div class="panel rep" style="grid-column:1/-1"><h3>Morning report · ${esc(L.name)} <span class="meta">job · ${esc(planeName(rep.planeId))} · ${esc(rep.names)} · ${fmtShort(rep.date)}</span></h3>
+   <p class="small"><span class="tag ok">Clean</span> They cleaned out ${rep.targets.map(t=>aN(esc(t.toLowerCase()))).join(" and ")}: ${plural(rep.found.length,"thing")}. +${rep.intel} Intel${rep.mark?`, and a Mark`:""}.</p>
+   ${packArea(rep)}
+   <div class="row" style="margin-top:8px;gap:6px"><button class="btn small ghost" data-act="autoPack" data-id="${rep.id}">Auto-pack (most valuable first)</button><button class="btn small" data-act="finishRep" data-id="${rep.id}">Bring it aboard · ${fmtDur(J().packMin)}</button></div>
+   <p class="tiny muted">Whatever's still in the room when she brings the bag aboard is left behind. At End Day, an unpacked report packs itself, most valuable first.</p></div>`}
 function jobCard(p,j){
   const L=locDef(j.locationId),used=jobUsed(j),why=jobPlaneWhyNot(p),on=UI.jp?.jobId===j.id;
   return `<div class="stn ${j.revealed?"":"unk"} ${on?"here":""}"><div class="dot">${j.revealed?"◆":"?"}</div>
@@ -1449,18 +1473,6 @@ function lineView(planeId){
   if(!p.jobs?.length)return `<p class="empty">No jobs on this line. She needs Location cards to find any.</p>`;
   return `<div class="line">${p.jobs.map(j=>jobCard(p,j)).join('<div class="rl"></div>')}</div>${jobPlanner(p)}
    <p class="tiny muted">A “?” job reveals itself when a crew goes in${hasCar("maproom")?", or from the Map Room for Intel":""}. A used job refills ${plural(J().refillDays,"day")} later. When she leaves a plane, its line holds for ${plural(J().lineDays,"day")}: crews can still run its jobs, and if she comes back in time the same jobs are there. After that the line re-rolls when she arrives, unless she scouted it.</p>`}
-function heistsView(){
-  const reps=S.reports||[],out=S.jobsOut||[],marks=(S.marks||[]).filter(m=>m.expires>S.date),h=S.guild.history;
-  return `<div class="grid g2" style="margin-top:14px">
-   ${reps.length?reps.map(reportView).join(""):`<div class="panel" style="grid-column:1/-1"><h3>Morning reports</h3><p class="empty">Nothing to pack. Send a crew on a job from the Station map; the haul comes back here after End Day.</p></div>`}
-   <div class="panel"><h3>Out tonight <span class="meta">${crewsBusy()} / ${plural(SEB.crewSlots(),"crew slot")}</span></h3>
-    ${out.length?`<table class="small">${out.map(o=>`<tr><td><b>${esc(locDef(o.locationId).name)}</b>${o.blind?' <span class="tag">went in blind</span>':""}<div class="tiny muted">${esc(planeName(o.planeId))} · ${o.muets.map(id=>esc(muetBy(id)?.codename||"?")).join(", ")}</div></td><td>${o.chance}%</td><td><button class="btn small ghost" data-act="cancelJob" data-id="${o.id}">Call back</button></td></tr>`).join("")}</table>`:`<p class="empty">Nobody's out.</p>`}
-    <p class="tiny muted">Jobs resolve at End Day. Each crew slot runs one job a night; INT adds a slot every 10 levels.</p></div>
-   <div class="panel"><h3>Marks <span class="meta">${marks.length}</span></h3>
-    ${marks.length?`<table class="small">${marks.map(m=>`<tr><td><b>${esc(locDef(m.locationId)?.name||m.locationId)}</b> <span class="tag">${RAR[locDef(m.locationId)?.rarity||"C"]}</span><div class="tiny muted">${esc(planeName(m.planeId))} · rank ${m.rank}</div></td><td>expires ${fmtShort(m.expires)}</td></tr>`).join("")}</table>`:`<p class="empty">No Marks yet. Jobs bring one back ${J().markPct}% of the time.</p>`}
-    <p class="tiny muted">A Mark is a ready-to-hit heist: one Location on one plane, its rooms rolled. Playing Marks (casing, crews of 2–4, approach, bail rules, room by room, the Primary Target) arrives in milestone 12b and needs the Guild Car. Marks expire ${plural(J().markDays,"day")} after she gets them.</p></div>
-   <div class="panel" style="grid-column:1/-1"><h3>Past jobs</h3>
-    ${h.length?`<table class="small">${h.slice(0,15).map(x=>`<tr><td>${fmtShort(x.date)}</td><td>${x.ok?'<span class="tag ok">clean</span>':'<span class="tag bad">empty-handed</span>'} ${esc(x.where)}<div class="tiny muted">${esc(x.names)}${x.got?.length?` — ${esc(x.got.join(", "))}`:""}</div></td></tr>`).join("")}</table>`:`<p class="empty">No jobs yet.</p>`}</div></div>`}
 function muetsView(){
   const g=S.guild,u=UI.mk||(UI.mk={role:"Face",grade:"C"}),pr=muetPrice(u.grade),cap=muetCap();
   return `<div class="grid g2" style="margin-top:14px">
@@ -1470,13 +1482,207 @@ function muetsView(){
     <p class="tiny muted">${esc(u.role)}: ${esc(ROLE_INFO[u.role])}.</p>
     <label class="f">Grade</label><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(GRADES).map(([k,v])=>{const p=muetPrice(k);return `<label class="small chip" style="cursor:pointer"><input type="radio" name="mkGrade" value="${k}" ${u.grade===k?"checked":""}> ${marbleChip(k)}${v.name} · ${cr(p.cr)} + ${p.mana} mana · L${v.level}, ${v.traits[0]===v.traits[1]?v.traits[0]:v.traits.join("–")} trait${v.traits[1]>1?"s":""}</label>`}).join("")}</div>
     <div class="row" style="margin-top:10px"><button class="btn" data-act="makeMuet" ${g.muets.length>=cap||S.money.business<pr.cr||S.train.mana<pr.mana?"disabled":""}>Carve and wind · ${cr(pr.cr)} + ${pr.mana} mana</button></div>
-    <p class="tiny muted">${hasCar("guild")?`The Guild Car holds ${G().carCap}; each Foundry adds ${G().foundryCap}.`:`Without the Guild Car she has room for ${G().starterCap}. The Guild Car holds ${G().carCap} and unlocks heists (milestone 12b); each Foundry adds ${G().foundryCap}.`} Brittle halves the price.${cardVal("muetCost%")?` Operator: −${cardVal("muetCost%")}%.`:""} Upkeep: ${G().upkeep} mana a day each.</p>
+    <p class="tiny muted">${hasCar("guild")?`The Guild Car holds ${G().carCap}; each Foundry adds ${G().foundryCap}.`:`Without the Guild Car she has room for ${G().starterCap}. The Guild Car holds ${G().carCap} and unlocks heists; each Foundry adds ${G().foundryCap}.`} Brittle halves the price.${cardVal("muetCost%")?` Operator: −${cardVal("muetCost%")}%.`:""} Upkeep: ${G().upkeep} mana a day each.</p>
     <p class="tiny muted">${Object.entries(TRAITS).map(([k,v])=>`<b>${k}</b>: ${v}`).join(" · ")}</p></div>
    <div class="panel"><h3>Les Muets <span class="meta">${plural(SEB.crewSlots(),"crew slot")} · ${crewsBusy()} out</span></h3>
     ${g.muets.length?`<table>${g.muets.map(m=>`<tr><td>${muetLine(m)}<div class="tiny muted">${m.traits.map(t=>`<span title="${esc(TRAITS[t])}" style="border-bottom:1px dotted">${esc(t)}</span>`).join(", ")} · ${m.xp} / ${xpToNext(m)} XP · ${m.jobs||0} jobs, ${m.wins||0} clean</div></td>
       <td class="small">${m.status==="out"?'<span class="tag warn">out</span>':m.status==="cracked"?`<span class="tag bad">cracked · ${fmtShort(m.upUntil)}</span>`:'<span class="tag ok">ready</span>'}</td>
       <td class="small">${m.status==="cracked"&&hasCar("atelier")?`<button class="btn small" data-act="mendMuet" data-id="${m.id}">Mend · ${cr(Math.max(1,daysBetween(S.date,m.upUntil))*G().mendCost)}</button> `:""}${m.status!=="out"?`<button class="btn small ghost" data-act="retireMuet" data-id="${m.id}">Retire</button>`:""}</td></tr>`).join("")}</table>`:`<p class="empty">No Muets. Carve one.</p>`}
-    <p class="tiny muted">XP: a job ${G().jobXp}; next level = 50 × the current one. Cracked Muets sit out their days${hasCar("atelier")?`, or the Atelier mends them for ${cr(G().mendCost)} a day saved`:"; the Atelier can mend them sooner"}. Each carries her mark at the nape: the fleur-de-lis and skeleton key.</p></div></div>`}
+    <p class="tiny muted">XP: a job ${G().jobXp}, a cleared room ${H().roomXp}, a Complication ${H().compXp}, the Primary ${H().primaryXp}; next level = 50 × the current one. Cracked Muets sit out their days; shattered ones are gone for good${hasCar("atelier")?`, or the Atelier mends them for ${cr(G().mendCost)} a day saved`:"; the Atelier can mend them sooner"}. Each carries her mark at the nape: the fleur-de-lis and skeleton key.</p></div></div>`}
+/* ================================================================
+   MARKS AND HEISTS (Build Spec §5, milestone 12b)
+   A Mark is one Location on one plane with its rooms rolled. Casing
+   reveals the rooms; a crew of 2–4 goes in with an approach and a bail
+   rule; one room resolves each End Day; then the getaway and home.
+   ================================================================ */
+const H=()=>cfg().heists;
+const APPROACH={quiet:{name:"Quiet",succ:-5,heat:0.5,note:"−5% success, Heat ×0.5"},smooth:{name:"Smooth",succ:0,heat:1,note:"no change"},loud:{name:"Loud",succ:10,heat:2,note:"+10% success, Heat ×2"}};
+const BAIL={push:"Push to the Primary (never bail)",injury:"Leave after any injury",complication:"Leave after a Complication"};
+const markBy=id=>(S.marks||[]).find(m=>m.id===id);
+const heistBy=id=>(S.heists||[]).find(h=>h.id===id);
+const markDiff=m=>G().baseDiff[locDef(m.locationId).rarity]*m.rank;
+const GUAR={C:"U",U:"R",R:"R",M:"M"};
+/** Roll a Mark's rooms (Build Spec §5 Marks). */
+function rollMarkRooms(m){
+  const L=locDef(m.locationId);if(!L)return;const n=H().rooms[L.rarity],kr=L.keyRoles||["Cracksman","Ghost"],diff=G().baseDiff[L.rarity]*m.rank,lead=leads(m.planeId).total;
+  m.rooms=[];for(let i=0;i<n;i++){const last=i===n-1;
+    const role=last?kr[0]:(rng("mrole"+i)<H().keyRolePct/100?kr[Math.floor(rng("mkr"+i)*2)]:ROLES[Math.floor(rng("many"+i)*5)]);
+    const targets=last?[]:Array.from({length:1+Math.floor(rng("mtn"+i)*2)+rollCount(lead/100,"mlead"+i)},(_,k)=>pickTargetKind(L));
+    m.rooms.push({role,diff,revealed:false,targets})}
+  let g=GUAR[L.rarity];if(L.rarity==="R"&&rng("mguar")<0.2)g="M";
+  m.primary={kind:(TKINDS.hoard.only||[]).includes(L.id)?"hoard":"vaultroom",guaranteed:g};
+}
+function buyMark(locationId){
+  const L=locDef(locationId);if(!L||!S.locations[locationId]){toast("Pick one of her Locations");return}
+  if(!hasCar("guild")){toast("Heists need the Guild Car");return}
+  const planes=S.planes.filter(p=>p.discovered&&!isBurned(p));if(!planes.length){toast("No open plane to find a Mark on");return}
+  const cost=H().buyCost[L.rarity];if(!spendIntel(cost))return;
+  const p=planes[Math.floor(rng("buyMark")*planes.length)],m=addMark(p.id,locationId,"bought");
+  log(`Bought a Mark (${cost} Intel): ${L.name} on ${p.name}, rank ${m.rank}, ${plural(m.rooms.length,"room")}. Expires ${fmtShort(m.expires)}.`,"Intel");
+  UI.modal={type:"rumor",line:`A Mark: ${L.name} on ${p.name}. ${plural(m.rooms.length,"room")}, difficulty ${markDiff(m)}; the Primary Target is a ${TKINDS[m.primary.kind].name.toLowerCase()} with a guaranteed ${RAR[m.primary.guaranteed]} piece. It goes cold ${fmtShort(m.expires)}.`,plane:p.name};commit();render()}
+
+/* ---------------- casing ---------------- */
+function casingOdds(m,level,seb){const d=markDiff(m);let pct=H().casingBase+3*(level-d/2)+5*Math.floor(lvOf("DEX")/10);if(seb)pct+=cardVal("daywalker");return Math.round(Math.min(95,Math.max(5,pct)))}
+function casingResult(m,ok,who){
+  const L=locDef(m.locationId);
+  if(ok){m.cased=true;m.rooms.forEach(r=>r.revealed=true);addXP("DEX",2,"casing");let iv="";if(rng("lwCase")<cardVal("legworkIntel")/100){S.seb.intel++;iv=" Legwork turned up +1 Intel."}
+    return `${who} cased ${L.name} on ${planeName(m.planeId)}: every room's role and difficulty is on the board.${iv}`}
+  const h=Math.max(0,r2(H().casingHeat*RAR_HEAT[L.rarity]*(1-Math.min(90,SEB.heatPct()+cardVal("heat%"))/100)));addHeat(m.planeId,h,`a blown casing at ${L.name}`);m.caseFailed=(m.caseFailed||0)+1;
+  return `${who} got noticed casing ${L.name} on ${planeName(m.planeId)}. The rooms stay "?".`}
+function sebCase(id){const m=markBy(id);if(!m)return;if(!cardVal("daywalker")){toast("Casing it herself needs Daywalker");return}
+  if(!isDay()){toast("Daywalker cases in daylight (6 AM to 6 PM)");return}if(S.location.travel||S.location.planeId!==m.planeId){toast(`She has to be on ${planeName(m.planeId)} to case it herself`);return}
+  if(m.cased){toast("Already cased");return}const pct=casingOdds(m,lvOf("DEX"),true);act(H().sebCaseMin,()=>{});
+  const line=casingResult(m,rng("sebCase")*100<pct,"Seb, posing as a customer,");log(line,"Jobs");UI.modal={type:"rumor",line,plane:""};commit();render()}
+function muetCase(id,muetId){const m=markBy(id),mu=muetBy(muetId);if(!m||!mu)return;if(m.cased){toast("Already cased");return}
+  if(!["Lookout","Ghost"].includes(mu.role)){toast("Casing takes a Lookout or a Ghost");return}if(!muetReady(mu)){toast(`${mu.codename} isn't ready`);return}
+  if(!crewsFree()){toast("Every crew slot is busy tonight");return}if(isBurned(S.planes.find(p=>p.id===m.planeId))){toast("That line is Burned");return}
+  mu.status="out";(S.casings||(S.casings=[])).push({id:`cs${Date.now().toString(36)}${S.rngN}`,markId:id,muetId,chance:casingOdds(m,mu.level,false)});S.theftToday[m.planeId]=true;
+  log(`${mu.codename} went to case ${locDef(m.locationId).name} on ${planeName(m.planeId)} (${casingOdds(m,mu.level,false)}%). Back by morning.`,"Jobs");commit();render()}
+function resolveCasings(next){const L=[];
+  for(const c of S.casings||[]){const m=markBy(c.markId),mu=muetBy(c.muetId);if(mu&&mu.status==="out")mu.status="ready";if(!m)continue;L.push(casingResult(m,rng("case"+c.id)*100<c.chance,mu?.codename||"The Muet"))}
+  S.casings=[];return L}
+function insideMan(markId,i){const m=markBy(markId),r=m?.rooms[i];if(!r||r.revealed)return;const rank=S.cards["inside-man"]?.rank||0;if(!rank){toast("Needs the Inside Man card");return}
+  const free=rank>=3&&S.daily?.insideMan!==S.date;if(!free&&!spendIntel(1))return;if(free){S.daily=S.daily||{};S.daily.insideMan=S.date}
+  r.revealed=true;addXP("INT",2,"Intel reveal");log(`Inside Man: room ${i+1} at ${locDef(m.locationId).name} needs a ${r.role}, difficulty ${r.diff}${free?" (free today)":" (1 Intel)"}.`,"Intel");commit();render()}
+
+/* ---------------- planning ---------------- */
+function heistWhyNot(m,ids){if(!hasCar("guild"))return "Heists need the Guild Car";if(!m)return "That Mark is gone";if(m.expires<=S.date)return "That Mark has gone cold";
+  const p=S.planes.find(x=>x.id===m.planeId);if(isBurned(p))return `${p.name}'s line is Burned`;if(!crewsFree())return "Every crew slot is busy tonight";
+  if(ids.length<2||ids.length>4)return "A heist crew is 2–4 Muets";if(ids.some(id=>!muetReady(muetBy(id)||{})))return "Someone picked isn't ready";
+  if((S.casings||[]).some(c=>c.markId===m.id))return "A Muet is casing it tonight";const c=H().supply[locDef(m.locationId).rarity];if(S.money.business<c)return `Needs ${cr(c)} for supplies`;return null}
+function planHeist(markId,ids,approach,bail){
+  const m=markBy(markId),why=heistWhyNot(m,ids);if(why){toast(why);return}const L=locDef(m.locationId),cost=H().supply[L.rarity],crew=ids.map(muetBy);
+  act(J().planMin,()=>{});money("business",-cost,`Heist supplies: ${L.name}`,"expense");addXP("DEX",5,"planned a heist");
+  for(const mu of crew)mu.status="out";S.marks=S.marks.filter(x=>x!==m);
+  const bm=cardVal("secondBag"),duf=duffelCap(),names=crew.map(x=>x.codename).join(", ");
+  const rep={id:`rh${Date.now().toString(36)}${S.rngN}`,kind:"heist",date:S.date,planeId:m.planeId,locationId:m.locationId,names,muets:ids,targets:[],found:[],
+    bag:{rows:mainRows(crew),cols:6,placed:[]},bag2:bm?{rows:2+bm+cardVal("allBags"),cols:4,placed:[]}:null,duffel:duf?{cap:duf,fids:[]}:null,intel:0,mark:false};
+  S.reports.push(rep);
+  (S.heists||(S.heists=[])).push({id:`hs${Date.now().toString(36)}${S.rngN}`,mark:m,planeId:m.planeId,locationId:m.locationId,crew:ids,approach,bail,next:0,heatAdded:0,status:"in",blown:false,primary:false,vehicle:null,pendCrack:[],pendShatter:[],repId:rep.id,results:[],started:S.date});
+  S.theftToday[m.planeId]=true;UI.hp=null;
+  log(`${names} went in on ${L.name}, ${planeName(m.planeId)}: ${APPROACH[approach].name}, ${BAIL[bail].toLowerCase()}. ${cr(cost)} in supplies. The first room resolves tonight.`,"Jobs");commit();render();toast(`Heist on: ${L.name}`)}
+function abortHeist(id){const h=heistBy(id);if(!h||h.status!=="in")return;if(!confirm("Call the crew out? They make their getaway tonight with what's in the bags."))return;h.status="getaway";h.called=true;log(`Seb called the crew out of ${locDef(h.locationId).name}.`,"Jobs");commit();render()}
+
+/* ---------------- resolving rooms ---------------- */
+function addCrack(h,id,days){const c=h.pendCrack.find(x=>x.id===id);if(c)c.days=Math.max(c.days,days);else h.pendCrack.push({id,days})}
+const h1=x=>Math.round(x*10)/10;
+function heistHeat(base,h,crew,kind){const L=locDef(h.locationId);let x=base*RAR_HEAT[L.rarity]*APPROACH[h.approach].heat;x*=1-Math.min(90,SEB.heatPct()+cardVal("heat%"))/100;
+  if(kind==="clean")x-=cardVal("heatClean");if(kind==="comp")x-=cardVal("heatComplication");x-=crew.filter(m=>m.traits.includes("Quiet Feet")).length;return Math.max(0,r2(x))}
+function rollItemAt(L,rar,label){const tag=weightedPick(L.tagWeights,label+"T"),pool=ICAT.items.filter(i=>!i.vehicle&&!i.retired&&i.tags.includes(tag));
+  const order=[...RORD].sort((a,b)=>Math.abs(RORD.indexOf(a)-RORD.indexOf(rar))-Math.abs(RORD.indexOf(b)-RORD.indexOf(rar)));
+  for(const rr of order){const c=pool.filter(x=>x.rarity===rr);if(c.length)return c[Math.floor(rng(label+"I")*c.length)]}return null}
+function mistLeft(){const used=S.daily?.mist?.date===S.date?S.daily.mist.n:0;return Math.max(0,cardVal("mistStep")-used)}
+function useMist(){const used=S.daily?.mist?.date===S.date?S.daily.mist.n:0;S.daily=S.daily||{};S.daily.mist={date:S.date,n:used+1}}
+function resolveRoom(h,crew,rep,label){
+  const m=h.mark,i=h.next,room=m.rooms[i],last=i===m.rooms.length-1,L=locDef(h.locationId),rank=m.rank;
+  const diff=r2(room.diff*heatDiffMul(h.planeId)),o=roomOdds(room.role,diff,crew,APPROACH[h.approach].succ);
+  let res=rng(label+"r")*100<o.pct?"Clean":(rng(label+"f")*100<H().compPct?"Complication":"Blown"),mist=false;
+  if(res==="Blown"&&mistLeft()){useMist();res="Complication";mist=true}
+  const found=[];let bonus=false,heat=0,names=[];
+  if(res!=="Blown"){
+    if(last){
+      if((L.rarity==="R"||L.rarity==="M")&&rng(label+"veh")<H().vehiclePct/100){const tbl=cfg().loot.lootRarity[L.rarity],r=weightedPick({C:tbl[0],U:tbl[1],R:tbl[2],M:tbl[3]},label+"vr"),vs=ICAT.items.filter(v=>v.vehicle&&!v.retired),c=vs.filter(v=>v.rarity===r),v=(c.length?c:vs)[Math.floor(rng(label+"vi")*(c.length||vs.length))];
+        if(v){found.push({fid:`f${Date.now().toString(36)}${(fidSeq++).toString(36)}`,itemId:v.id,cond:rollCondition(label+"vc"),vehicle:true});names.push(`a vehicle: ${v.name}`)}}
+      else{const t=rollTarget(L,rank,h.planeId,crew,label+"p",m.primary.kind);found.push(...t.found);const g=rollItemAt(L,m.primary.guaranteed,label+"g");if(g)found.push({fid:`f${Date.now().toString(36)}${(fidSeq++).toString(36)}`,itemId:g.id,cond:rollCondition(label+"gc"),guaranteed:true});names.push(`the ${t.name.toLowerCase()}${g?` and ${g.name}`:""}`)}
+      h.primary=true;for(const mu of crew)muetXp(mu,H().primaryXp)}
+    else{for(let k=0;k<room.targets.length;k++){const t=rollTarget(L,rank,h.planeId,crew,label+"t"+k,room.targets[k]);found.push(...t.found);names.push(aN(t.name.toLowerCase()))}
+      if(res==="Clean"){const bp=H().bonusPct+(crew.some(x=>x.role==="Ghost"||x.role==="Lookout")?H().bonusRole:0)+cardVal("bonusFind");
+        if(rng(label+"bonus")*100<bp){bonus=true;const t=rollTarget(L,rank,h.planeId,crew,label+"b");found.push(...t.found);names.push(`a bonus ${t.name.toLowerCase()}`)}}}
+    heat=heistHeat((res==="Clean"?H().heatClean:H().heatComp)+(last?H().heatPrimary:0),h,crew,res==="Clean"?"clean":"comp");
+    for(const mu of crew)muetXp(mu,res==="Clean"?H().roomXp:H().compXp);
+    if(res==="Complication"&&crew.length){const mu=crew[Math.floor(rng(label+"who")*crew.length)];addCrack(h,mu.id,H().crackMin+Math.floor(rng(label+"cd")*(H().crackMax-H().crackMin+1)))}}
+  else{heat=heistHeat(H().heatBlown,h,crew,"blown");h.blown=true;
+    for(const mu of crew){if(rng(label+"sh"+mu.id)*100<H().blownShatter)h.pendShatter.push(mu.id);else if(rng(label+"cr"+mu.id)*100<H().blownCrack)addCrack(h,mu.id,H().crackMin+Math.floor(rng(label+"bd"+mu.id)*(H().crackMax-H().crackMin+1)))}}
+  if(heat){addHeat(h.planeId,heat,`${res==="Blown"?"a blown":"a"} room at ${L.name}`);h.heatAdded=r2(h.heatAdded+heat)}
+  rep.found.push(...found);
+  const r={room:i+1,role:room.role,diff,odds:o.pct,res,bonus,mist,heat,last,got:found.length,names};h.results.push(r);room.revealed=true;h.next++;
+  if(res==="Blown"||last)h.status="getaway";else if(res==="Complication"&&h.bail!=="push")h.status="getaway";
+  return `Room ${i+1} (${room.role}, ${o.pct}%): ${res==="Clean"?(bonus?"Clean, with a bonus find":"Clean"):res==="Complication"?(mist?"Blown, but Mist Step made it a Complication":"Complication: looted, someone got hurt"):"Blown: nothing taken"}${found.length?` — ${names.join(", ")}: ${plural(found.length,"thing")}`:""}. +${h1(heat)} Heat.${last&&res!=="Blown"?" The Primary Target is theirs.":""}`}
+/** Getaway, then home: bags unload, Intel, pending cracks. */
+function getawayHome(h,crew,rep,next,label){
+  const L=locDef(h.locationId),lines=[];let pct=H().getaway+(crew.some(m=>m.role==="Lookout")?H().getawayLookout:0)-(h.blown?H().getawayBlown:0);pct=Math.min(95,Math.max(5,pct));
+  const clean=rng(label+"ga")*100<pct;
+  if(clean){const back=r2(h.heatAdded/2);if(back)addHeat(h.planeId,-back,"a clean getaway",false);addXP("DEX",3,"a clean getaway");lines.push(`Getaway (${pct}%): clean. Half the Heat this heist added comes back off (−${h1(back)}).`)}
+  else{addHeat(h.planeId,H().messyHeat,"a messy getaway");let w="";if(crew.length&&rng(label+"mc")*100<H().messyCrack){const mu=crew[Math.floor(rng(label+"mw")*crew.length)];addCrack(h,mu.id,H().crackMin+Math.floor(rng(label+"md")*(H().crackMax-H().crackMin+1)));w=` ${mu.codename} took a knock.`}lines.push(`Getaway (${pct}%): messy. +${H().messyHeat} Heat.${w}`)}
+  // vehicles ride home on a flatcar
+  for(const f of rep.found.filter(f=>f.vehicle)){if(freeFlatcars()>0){const id=newCopyId();S.copies[id]={itemId:f.itemId,condition:f.cond,appraised:false,hot:true,heat:startHeat(),origin:"stolen",from:{plane:h.planeId,location:h.locationId,date:next,heist:true},place:"flatcar"};catalogGain(f.itemId);lines.push(`${itemDef(f.itemId).name} rolled onto a flatcar.`)}else lines.push(`No free flatcar: the ${itemDef(f.itemId).name} was left behind.`)}
+  rep.found=rep.found.filter(f=>!f.vehicle);
+  lines.push(...finishReport(rep.id,true));
+  for(const mu of crew)if(mu.status==="out")mu.status="ready";
+  for(const c of h.pendCrack){const mu=muetBy(c.id);if(mu&&!h.pendShatter.includes(mu.id)){crackMuet(mu,c.days,next);lines.push(`${mu.codename} came home cracked; out until ${fmtShort(mu.upUntil)}.`)}}
+  for(const id of h.pendShatter){const mu=muetBy(id);if(mu){S.guild.muets=S.guild.muets.filter(x=>x!==mu);lines.push(`${mu.codename} was caught and shattered. Seb will feel that one.`);log(`${mu.codename} was caught at ${L.name} and shattered.`,"Guild")}}
+  if(h.primary){const iv=H().primaryIntel[L.rarity]+crew.filter(m=>m.traits.includes("Silver Tongue")).length;S.seb.intel+=iv;addXP("INT",20,"a heist with the Primary");lines.push(`+${iv} Intel for the Primary Target.`);
+    if(rng(label+"cp")<G().contractPct/100){grantPack("Contract",`heist at ${L.name}`);lines.push("They came back with a Contract Pack.")}}
+  else{addXP("INT",10,"a heist");const st=crew.filter(m=>m.traits.includes("Silver Tongue")).length;if(st){S.seb.intel+=st;lines.push(`+${st} Intel (Silver Tongue).`)}}
+  S.guild.history.unshift({date:next,kind:"heist",where:`${L.name}, ${planeName(h.planeId)}`,names:rep.names,ok:h.primary,blown:h.blown,got:[],rooms:h.results.map(r=>r.res)});
+  S.heists=S.heists.filter(x=>x!==h);return lines}
+/** End Day step 4: casings, then each heist's room (or getaway). */
+function resolveHeists(day,next){
+  const L=[];L.push(...resolveCasings(next));
+  for(const h of [...(S.heists||[])]){
+    const crew=h.crew.map(muetBy).filter(Boolean),rep=repBy(h.repId),Lc=locDef(h.locationId),p=S.planes.find(x=>x.id===h.planeId),tag=`${Lc.name}, ${p.name}`;
+    if(!rep){S.heists=S.heists.filter(x=>x!==h);continue}
+    {const before=pileOf(rep).length;autoPack(rep);const lost=pileOf(rep);rep.found=rep.found.filter(f=>!lost.includes(f));if(before&&before-lost.length)L.push(`${tag}: auto-packed ${plural(before-lost.length,"thing")} she hadn't packed${lost.length?`; ${plural(lost.length,"thing")} didn't fit and stayed behind`:""}.`)}
+    if(h.status==="in"&&isBurned(p)){h.status="getaway";L.push(`${tag}: the plane is Burned. The crew bails with what's in the bags.`)}
+    if(h.status==="in"){
+      L.push(`${tag}: ${resolveRoom(h,crew,rep,"hr"+h.id+h.next)}`);
+      if(h.status==="in"&&rng("cunning"+h.id+h.next)*100<cardVal("doubleRoom%")){L.push(`${tag}: Cunning Action — ${resolveRoom(h,crew,rep,"hr"+h.id+h.next)}`)}
+      rep.date=next;rep.room=h.next;
+      if(h.status==="getaway"&&h.blown){L.push(...getawayHome(h,crew,rep,next,"g"+h.id).map(x=>`${tag}: ${x}`))}
+      else if(h.status==="getaway")L.push(`${tag}: ${h.next>=h.mark.rooms.length?"the last room is done":"the bail rule kicked in"}. Pack the bags; the getaway runs tonight.`)}
+    else if(h.status==="getaway")L.push(...getawayHome(h,crew,rep,next,"g"+h.id).map(x=>`${tag}: ${x}`));
+  }
+  return L}
+
+/* ---------------- views ---------------- */
+function roomChip(r,i,m){return r.revealed?`<span class="tag" title="Room ${i+1}: needs a ${esc(r.role)}, difficulty ${r.diff}${r.targets?.length?`, ${plural(r.targets.length,"Secondary Target")}`:""}">${i+1}. ${esc(r.role)} · ${r.diff}</span>`:`<span class="tag" style="opacity:.7">${i+1}. ?</span>`}
+function markCard(m){
+  const L=locDef(m.locationId),cs=(S.casings||[]).find(c=>c.markId===m.id),cand=S.guild.muets.filter(x=>muetReady(x)&&(x.role==="Lookout"||x.role==="Ghost")),im=S.cards["inside-man"]?.rank||0;
+  return `<div class="mark"><div class="row" style="justify-content:space-between"><div><b>${esc(L.name)}</b> <span class="tag">${RAR[L.rarity]}</span> <span class="tiny muted">${esc(planeName(m.planeId))} · rank ${m.rank} · difficulty ${markDiff(m)} · goes cold ${fmtShort(m.expires)}</span></div>
+    <button class="btn small" data-act="planHeist" data-id="${m.id}" ${hasCar("guild")?"":"disabled title=\"Needs the Guild Car\""}>Plan the heist</button></div>
+   <div class="small" style="margin-top:4px">${m.rooms.map((r,i)=>roomChip(r,i,m)+(!r.revealed&&im?` <button class="btn small ghost" data-act="insideMan" data-id="${m.id}" data-i="${i}" title="Inside Man">${im>=3&&S.daily?.insideMan!==S.date?"free":"1 Intel"}</button>`:"")).join(" ")}
+    <span class="tiny muted">· Primary: a ${esc(TKINDS[m.primary.kind].name.toLowerCase())} + a guaranteed ${RAR[m.primary.guaranteed]}${locDef(m.locationId).rarity==="R"||locDef(m.locationId).rarity==="M"?` (${H().vehiclePct}% it's a vehicle)`:""}</span></div>
+   <div class="row small" style="margin-top:6px;gap:6px;flex-wrap:wrap">${m.cased?'<span class="tag ok">cased</span>':cs?`<span class="tag warn">${esc(muetBy(cs.muetId)?.codename||"a Muet")} is casing it tonight (${cs.chance}%)</span>`:`
+     ${cand.length?`<select id="case-${m.id}">${cand.map(x=>`<option value="${x.id}">${esc(x.codename)} (${x.role} L${x.level}, ${casingOdds(m,x.level,false)}%)</option>`).join("")}</select><button class="btn small ghost" data-act="muetCase" data-id="${m.id}" ${crewsFree()?"":"disabled"}>Send to case · tonight</button>`:`<span class="tiny muted">A Lookout or Ghost can case it.</span>`}
+     ${cardVal("daywalker")?`<button class="btn small ghost" data-act="sebCase" data-id="${m.id}" ${isDay()&&S.location.planeId===m.planeId&&!S.location.travel?"":"disabled"} title="Daywalker: in daylight, on ${esc(planeName(m.planeId))}">Case it herself · ${fmtDur(H().sebCaseMin)} · ${casingOdds(m,lvOf("DEX"),true)}%</button>`:""}${m.caseFailed?` <span class="tag warn">noticed ${m.caseFailed}×</span>`:""}`}</div>
+   ${UI.hp?.markId===m.id?heistPlanner(m):""}</div>`}
+function heistPlanner(m){
+  const hp=UI.hp,L=locDef(m.locationId),ready=S.guild.muets.filter(muetReady),crew=hp.ids.map(muetBy).filter(Boolean),ap=APPROACH[hp.approach];
+  const rows=crew.length?m.rooms.map((r,i)=>{if(!r.revealed)return `<tr><td>${i+1}</td><td colspan="2" class="muted">? (case it or use Inside Man)</td></tr>`;const d=r2(r.diff*heatDiffMul(m.planeId)),o=roomOdds(r.role,d,crew,ap.succ);return `<tr><td>${i+1}${i===m.rooms.length-1?" ★":""}</td><td>${esc(r.role)} · ${d}</td><td><b>${o.pct}%</b></td></tr>`}).join(""):"";
+  const why=heistWhyNot(m,hp.ids);
+  return `<div class="panel inset" style="margin-top:8px"><h4 class="serif" style="margin:0 0 6px">Plan: ${esc(L.name)} <button class="btn small ghost" data-act="closeHeist" style="float:right">Close</button></h4>
+   <label class="f">Crew (2–4)</label><div class="row" style="flex-wrap:wrap;gap:6px">${ready.map(x=>`<label class="small chip" style="cursor:pointer"><input type="checkbox" data-hcrew="${x.id}" ${hp.ids.includes(x.id)?"checked":""} ${!hp.ids.includes(x.id)&&hp.ids.length>=4?"disabled":""}> ${marbleChip(x.grade)}${esc(x.codename)} · ${esc(x.role)} L${x.level}</label>`).join("")||`<span class="empty">No Muets are ready.</span>`}</div>
+   <label class="f">Approach</label><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(APPROACH).map(([k,v])=>`<label class="small chip" style="cursor:pointer"><input type="radio" name="hApp" value="${k}" ${hp.approach===k?"checked":""}> ${v.name} <span class="tiny muted">${v.note}</span></label>`).join("")}</div>
+   <label class="f">Bail rule</label><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(BAIL).map(([k,v])=>`<label class="small chip" style="cursor:pointer"><input type="radio" name="hBail" value="${k}" ${hp.bail===k?"checked":""}> ${v}</label>`).join("")}</div>
+   ${crew.length?`<table class="small" style="margin-top:8px"><tr><th>Room</th><th>Needs · difficulty</th><th>Odds</th></tr>${rows}</table><p class="tiny muted">Team level ${crew.reduce((a,x)=>a+x.level,0)}. Main bag 6×${mainRows(crew)}${cardVal("secondBag")?`, Bagman's 4×${2+cardVal("secondBag")+cardVal("allBags")}`:""}${duffelCap()?`, duffel ${duffelCap()}`:""}. ★ the Primary room.</p>`:""}
+   <div class="row" style="margin-top:8px"><button class="btn" data-act="goHeist" ${why?`disabled title="${esc(why)}"`:""}>Send them in · ${cr(H().supply[L.rarity])} supplies · ${fmtDur(J().planMin)}</button><span class="tiny muted">${why?esc(why):"One room resolves each End Day."}</span></div></div>`}
+function heistPanel(h){
+  const L=locDef(h.locationId),rep=repBy(h.repId),crew=h.crew.map(muetBy).filter(Boolean),m=h.mark;
+  return `<div class="panel" style="grid-column:1/-1"><h3>Heist · ${esc(L.name)} <span class="meta">${esc(planeName(h.planeId))} · ${esc(crew.map(x=>x.codename).join(", "))} · ${APPROACH[h.approach].name} · ${esc(BAIL[h.bail])}</span></h3>
+   <div class="small">${m.rooms.map((r,i)=>{const res=h.results.find(x=>x.room===i+1);return res?`<span class="tag ${res.res==="Clean"?"ok":res.res==="Complication"?"warn":"bad"}" title="${esc(res.names.join(", "))}">${i+1}. ${res.res}${res.bonus?" +bonus":""}</span>`:roomChip(r,i,m)}).join(" ")}
+    <span class="tiny muted">· Heat added ${h1(h.heatAdded)}${h.status==="getaway"?` · <b>getaway tonight</b>`:` · room ${h.next+1} tonight`}</span></div>
+   ${h.results.length?`<ul class="small" style="margin:6px 0">${h.results.slice(-3).map(r=>`<li>Room ${r.room}: ${r.res}${r.mist?" (Mist Step)":""}${r.got?`, ${plural(r.got,"thing")}`:""} · +${h1(r.heat)} Heat</li>`).join("")}</ul>`:`<p class="small muted">They're in position. The first room resolves at End Day.</p>`}
+   ${rep&&h.results.length?packArea(rep):""}
+   <div class="row" style="margin-top:8px;gap:6px">${rep&&h.results.length?`<button class="btn small ghost" data-act="autoPack" data-id="${rep.id}">Auto-pack</button><button class="btn small" data-act="packHeist" data-id="${rep.id}">Pack the bags · ${fmtDur(J().packMin)}</button>`:""}${h.status==="in"?`<button class="btn small ghost" data-act="abortHeist" data-id="${h.id}">Call them out</button>`:""}</div>
+   <p class="tiny muted">The bags have to last the whole heist: what's packed stays packed. Anything left in the room is lost when the next room resolves (it auto-packs first, most valuable first). Getaway: ${H().getaway}%${crew.some(x=>x.role==="Lookout")?` +${H().getawayLookout}% (Lookout)`:""}${h.blown?` −${H().getawayBlown}% (Blown)`:""}.</p></div>`}
+function heistsView(){
+  const reps=(S.reports||[]).filter(r=>r.kind!=="heist"),out=S.jobsOut||[],marks=(S.marks||[]).filter(m=>m.expires>S.date),hs=S.heists||[],h=S.guild.history,owned=Object.keys(S.locations).filter(id=>locDef(id));
+  return `<div class="grid g2" style="margin-top:14px">
+   ${hs.map(heistPanel).join("")}
+   ${reps.map(reportView).join("")}
+   ${!hs.length&&!reps.length?`<div class="panel" style="grid-column:1/-1"><h3>Morning reports</h3><p class="empty">Nothing to pack. Send a crew on a job from the Station map, or plan a heist from a Mark below; the haul comes back here after End Day.</p></div>`:""}
+   <div class="panel" style="grid-column:1/-1"><h3>Marks <span class="meta">${marks.length}</span></h3>
+    ${hasCar("guild")?"":`<p class="small"><span class="tag warn">Needs the Guild Car</span> Heists need the Guild Car (Train tab). Marks still turn up from jobs.</p>`}
+    ${marks.length?marks.map(markCard).join(""):`<p class="empty">No Marks yet. Jobs bring one back ${J().markPct}% of the time, or buy one with Intel.</p>`}
+    <div class="row small" style="margin-top:10px;gap:6px;flex-wrap:wrap"><span>Buy a Mark:</span><select id="buyMarkLoc">${owned.map(id=>{const L=locDef(id);return `<option value="${id}">${esc(L.name)} (${RAR[L.rarity]}, ${H().buyCost[L.rarity]} Intel)</option>`}).join("")}</select><button class="btn small" data-act="buyMark" ${hasCar("guild")?"":"disabled"}>Buy · Intel</button><span class="tiny muted">on a random open plane she's charted; she learns which after buying</span></div>
+    <p class="tiny muted">Rooms by rarity ${Object.values(H().rooms).join(" / ")}; difficulty ${Object.values(G().baseDiff).join(" / ")} × rank. Each room needs a role (70% one of the Location's two key roles); a crew with that role gets +${G().roleMatch}%. The last room holds the Primary Target. Room odds = 50% + 3% × (team − difficulty) + role + approach + INT + Flashback + Darkvision (Ghost rooms) − Brittle, clamped 5–95. Clean: loot (+10% bonus chance, +5% with a Ghost or Lookout, + Passive Perception). Failed: 65% Complication (looted, someone hurt 2–5 days) or 35% Blown (nothing; straight to the getaway at −20%; each Muet 25% cracked, 10% shattered).</p></div>
+   <div class="panel"><h3>Out tonight <span class="meta">${crewsBusy()} / ${plural(SEB.crewSlots(),"crew slot")}</span></h3>
+    ${out.length||(S.casings||[]).length||hs.length?`<table class="small">${out.map(o=>`<tr><td><b>Job · ${esc(locDef(o.locationId).name)}</b>${o.blind?' <span class="tag">blind</span>':""}<div class="tiny muted">${esc(planeName(o.planeId))} · ${o.muets.map(id=>esc(muetBy(id)?.codename||"?")).join(", ")}</div></td><td>${o.chance}%</td><td><button class="btn small ghost" data-act="cancelJob" data-id="${o.id}">Call back</button></td></tr>`).join("")}
+     ${(S.casings||[]).map(c=>`<tr><td><b>Casing · ${esc(locDef(markBy(c.markId)?.locationId)?.name||"?")}</b><div class="tiny muted">${esc(muetBy(c.muetId)?.codename||"?")}</div></td><td>${c.chance}%</td><td></td></tr>`).join("")}
+     ${hs.map(x=>`<tr><td><b>Heist · ${esc(locDef(x.locationId).name)}</b><div class="tiny muted">${esc(planeName(x.planeId))}</div></td><td colspan="2">${x.status==="getaway"?"getaway":`room ${x.next+1} of ${x.mark.rooms.length}`}</td></tr>`).join("")}</table>`:`<p class="empty">Nobody's out.</p>`}
+    <p class="tiny muted">Each crew slot is one job, casing or heist at a time; INT adds a slot every 10 levels.</p></div>
+   <div class="panel"><h3>Past jobs and heists</h3>
+    ${h.length?`<table class="small">${h.slice(0,15).map(x=>`<tr><td>${fmtShort(x.date)}</td><td>${x.kind==="heist"?`<span class="tag ${x.ok?"ok":x.blown?"bad":"warn"}">${x.ok?"heist, Primary taken":x.blown?"heist, blown":"heist, bailed"}</span>`:x.ok?'<span class="tag ok">clean</span>':'<span class="tag bad">empty-handed</span>'} ${esc(x.where)}<div class="tiny muted">${esc(x.names)}${x.rooms?` — ${x.rooms.join(", ")}`:""}${x.got?.length?` — ${esc(x.got.join(", "))}`:""}</div></td></tr>`).join("")}</table>`:`<p class="empty">Nothing yet.</p>`}</div></div>`}
 const STORE={cachette:"La Cachette",hold:"the Hold",vault:"the Vault"};
 const storeCap=pl=>pl==="cachette"?cachetteSlots():pl==="hold"?holdCap():vaultCap();
 function moveCopy(id,to){
@@ -2042,7 +2248,7 @@ function intelPanel(){const I=cfg().intel,p=cur(),used=(p.jobs||[]).filter(jobUs
    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${btn("grease",I.greaseCost,`Grease palms (−${I.greaseHeat} Heat here)`)}</div>
    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${used.length?`<select id="rushPick">${used.map(j=>`<option value="${j.id}">${esc(jobName(j)==="?"?"Unknown job":jobName(j))} (refills ${fmtShort(j.usedUntil)})</option>`).join("")}</select>${btn("rush",I.rushCost,"Rush the restock")}`:`<span class="tiny muted">Rush the restock (${I.rushCost} Intel): no used jobs on this line.</span>`}</div>
    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${S.guild.muets.length?`<select id="shakePick">${S.guild.muets.map(m=>`<option value="${m.id}">${esc(m.codename)} (${esc(m.traits.join(", "))})</option>`).join("")}</select>${btn("shakeMuet",I.shakeCost,"Shake the tree: reroll traits")}`:""}${btn("shakeLots",I.shakeCost,"Shake the tree: Blind Lots")}</div>
-   <p class="tiny muted">Intel also reveals "?" jobs (Map Room) and ranks up cards on the Cards tab. Buy a Mark and Inside Man arrive with heists in milestone 12b.</p></div>`}
+   <p class="tiny muted">Intel also reveals "?" jobs (Map Room) and ranks up cards on the Cards tab. Buy a Mark on the Heists tab; Inside Man reveals Mark rooms there.</p></div>`}
 
 /* ================================================================
    CASH AND LAUNDERING (Build Spec §7b, milestone 9)
@@ -2261,7 +2467,7 @@ function renderTop(){
     <span class="chip ${late?"late":""}" title="${late?"Past 12 hours awake: every action takes 1.5× as long":"Awake "+fmtDur(awakeMins())}"><b>${fmtShort(S.date)}</b> ${fmtTime(S.time)}${late?" · late":""}</span>
     <button class="btn small ${S.open?"on":"ghost"}" data-act="open" title="Le Comptoir">${S.open?"Open":"Closed"}</button>
     <button class="btn small" data-act="endDay">End Day</button>
-    ${S.sellerVisit?`<span class="chip" data-tab="comptoir" style="cursor:pointer;border-color:var(--amber)">Seller waiting</span>`:""}${S.orders.some(orderReady)?`<span class="chip" data-tab="orders" style="cursor:pointer">${S.orders.filter(orderReady).length} to pack</span>`:""}${(S.reports||[]).length?`<span class="chip" data-tab="heists" style="cursor:pointer;border-color:var(--amber)">${plural(S.reports.length,"haul")} to pack</span>`:""}${(S.jobsOut||[]).length?`<span class="chip" data-tab="heists" style="cursor:pointer">${plural(S.jobsOut.length,"crew")} out</span>`:""}
+    ${S.sellerVisit?`<span class="chip" data-tab="comptoir" style="cursor:pointer;border-color:var(--amber)">Seller waiting</span>`:""}${S.orders.some(orderReady)?`<span class="chip" data-tab="orders" style="cursor:pointer">${S.orders.filter(orderReady).length} to pack</span>`:""}${(S.reports||[]).filter(r=>pileOf(r).length).length?`<span class="chip" data-tab="heists" style="cursor:pointer;border-color:var(--amber)">${plural(S.reports.filter(r=>pileOf(r).length).length,"haul")} to pack</span>`:""}${(S.jobsOut||[]).length?`<span class="chip" data-tab="heists" style="cursor:pointer">${plural(S.jobsOut.length,"crew")} out</span>`:""}
     ${S.location.travel?`<span class="chip" title="Under way">→ <b>${esc(planeName(S.location.travel.to))}</b> ${fmtDur(S.location.travel.left)}</span>`:""}
     <span class="chip" title="${esc(p.name)} Heat">Heat <b>${hv(p)}</b> <span class="tag ${isBurned(p)?"bad":bc}">${isBurned(p)?"Burned":band}</span></span>
     <span style="flex:1"></span>
@@ -2578,6 +2784,15 @@ document.addEventListener("click",async ev=>{
     case "autoPack":{const rp=repBy(a.dataset.id);if(rp){const n=autoPack(rp);commit();render();toast(n?`Packed ${plural(n,"thing")}`:"Nothing else fits")}break}
     case "finishRep":{const rp=repBy(a.dataset.id);if(!rp)break;const left=pileOf(rp).length;if(left&&!confirm(`${plural(left,"thing")} will be left behind. Bring the bag aboard?`))break;finishReport(a.dataset.id,false);break}
     case "openChest":openChest(a.dataset.id);break;
+    case "planHeist":UI.hp={markId:a.dataset.id,ids:[],approach:"smooth",bail:"push"};render();break;
+    case "closeHeist":UI.hp=null;render();break;
+    case "goHeist":if(UI.hp)planHeist(UI.hp.markId,UI.hp.ids,UI.hp.approach,UI.hp.bail);break;
+    case "abortHeist":abortHeist(a.dataset.id);break;
+    case "muetCase":muetCase(a.dataset.id,$("#case-"+a.dataset.id).value);break;
+    case "sebCase":sebCase(a.dataset.id);break;
+    case "insideMan":insideMan(a.dataset.id,+a.dataset.i);break;
+    case "buyMark":buyMark($("#buyMarkLoc").value);break;
+    case "packHeist":act(cfg().jobs.packMin,()=>{});log("Packed the heist bags.","Jobs");commit();render();toast("Bags packed");break;
     case "skeleton":skeletonKey(a.dataset.id);break;
     case "makeMuet":makeMuet(UI.mk.role,UI.mk.grade);break;
     case "retireMuet":retireMuet(a.dataset.id);break;
@@ -2674,6 +2889,9 @@ document.addEventListener("input",ev=>{
   render();const el=$("#"+id);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}});
 document.addEventListener("change",ev=>{
   if(ev.target.dataset?.jcrew&&UI.jp){const id=ev.target.dataset.jcrew,j=UI.jp;j.ids=ev.target.checked?[...new Set([...j.ids,id])].slice(0,2):j.ids.filter(x=>x!==id);setTimeout(render,0);return}
+  if(ev.target.dataset?.hcrew&&UI.hp){const id=ev.target.dataset.hcrew,h=UI.hp;h.ids=ev.target.checked?[...new Set([...h.ids,id])].slice(0,4):h.ids.filter(x=>x!==id);setTimeout(render,0);return}
+  if(ev.target.name==="hApp"&&UI.hp){UI.hp.approach=ev.target.value;setTimeout(render,0);return}
+  if(ev.target.name==="hBail"&&UI.hp){UI.hp.bail=ev.target.value;setTimeout(render,0);return}
   if(ev.target.name==="mkRole"){UI.mk.role=ev.target.value;setTimeout(render,0);return}
   if(ev.target.name==="mkGrade"){UI.mk.grade=ev.target.value;setTimeout(render,0);return}
   if(ev.target.dataset?.orderable){const e=S.catalog[ev.target.dataset.orderable];if(e){e.orderable=ev.target.checked;commit();setTimeout(render,0)}return}
