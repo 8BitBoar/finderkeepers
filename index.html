@@ -200,7 +200,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.14.2",MILESTONE=14;
+const APP="finderkeepers",VERSION="0.14.3",MILESTONE=14;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -853,7 +853,7 @@ function endDay(){
     // 6. Backorders
     {const L=[];for(const o of [...S.orders]){if(!orderReady(o)&&!o.special&&o.backorderUntil&&o.backorderUntil<=next){for(const it of o.items)if(it.copyId&&S.copies[it.copyId])S.copies[it.copyId].reservedFor=null;S.orders=S.orders.filter(x=>x!==o);L.push(`Order #${o.id} from ${planeName(o.planeId)} cancelled: the backorder ran out. Only the sale is lost.`)}}
      for(const o of [...S.orders]){if(orderReady(o)&&o.packBy&&o.packBy<next){for(const it of o.items)if(it.copyId&&S.copies[it.copyId])S.copies[it.copyId].reservedFor=null;S.orders=S.orders.filter(x=>x!==o);L.push(`Order #${o.id} from ${planeName(o.planeId)} cancelled: it wasn't packed by ${fmtShort(o.packBy)}. The items go back on the shelf; only the sale is lost.`)}}
-     for(const o of S.orders)reserveFor(o);
+     for(const o of [...S.orders].sort((a,b)=>(b.member-a.member)||(a.id-b.id)))reserveFor(o);
      const ready=S.orders.filter(orderReady).length;if(ready)L.push(`${plural(ready,"order")} ready to pack.`);sec("Orders",L)}
     // 7. Hot goods
     sec("Hot goods",coolGoods(next));
@@ -2012,7 +2012,8 @@ function newOrder(p,member,newCust){
     const cand=ICAT.items.filter(i=>!i.vehicle&&!i.retired&&okR.includes(i.rarity)&&!onShelf.has(i.id)&&foundAt(i.id).length);
     if(cand.length){const it=cand[Math.floor(rng("specI")*cand.length)];
       const o={id:++shopBits().orderSeq,planeId:p.id,budget,items:[{itemId:it.id,status:"waiting",copyId:null}],placed:S.date,placedAt:S.time,member,newCust,special:true,fee:sp.acquisitionFee};
-      S.orders.push(o);reserveFor(o);return o}}
+      S.orders.push(o);reserveFor(o,true);return o}}
+  for(const w of [...S.orders].sort((a,b)=>(b.member-a.member)||(a.id-b.id)))if(!orderReady(w))reserveFor(w);
   const avail=Object.entries(S.copies).filter(([,c])=>c.place==="shelf"&&!c.reservedFor&&itemDef(c.itemId)&&okR.includes(itemDef(c.itemId).rarity)&&(member||c.listedOn!==S.date));
   if(!avail.length)return null;
   const n=Math.min(avail.length,B.n[0]+Math.floor(rng("ordN")*(B.n[1]-B.n[0]+1))),pick=[...avail],items=[];
@@ -2027,10 +2028,10 @@ function declineOrder(id){const o=S.orders.find(x=>x.id===id);if(!o)return;const
   for(const it of o.items)if(it.copyId&&S.copies[it.copyId])S.copies[it.copyId].reservedFor=null;
   S.orders=S.orders.filter(x=>x!==o);if(p)p.rep=Math.max(0,(p.rep||0)-n);
   log(`Declined order #${o.id} from ${p?.name}. Reputation there: ${p?.rep??0}.`,"Shop");commit();render()}
-/** Reserve shelf copies for an order. Non-members can't take a listing on its first day (first look). */
-function reserveFor(o){
+/** Reserve shelf copies for an order. Orders already waiting (backorders) skip the first look; only a brand-new non-member order (fresh) can't take a listing on its first day. */
+function reserveFor(o,fresh){
   for(const it of o.items){if(it.status!=="waiting")continue;
-    const c=Object.entries(S.copies).find(([,x])=>x.place==="shelf"&&!x.reservedFor&&x.itemId===it.itemId&&(o.member||x.listedOn!==S.date));
+    const c=Object.entries(S.copies).find(([,x])=>x.place==="shelf"&&!x.reservedFor&&x.itemId===it.itemId&&(!fresh||o.member||x.listedOn!==S.date));
     if(c){it.status="reserved";it.copyId=c[0];c[1].reservedFor=o.id}}
   if(orderReady(o)&&!o.packBy)o.packBy=addDays(S.date,o.member?cfg().shop.packDaysMember:cfg().shop.packDays);
 }
@@ -2071,7 +2072,7 @@ function packOrder(id){
   commit();render();
 }
 function customOrder(itemId,member){const p=cur();const o={id:++shopBits().orderSeq,planeId:p.id,budget:"Custom",items:[{itemId,status:"waiting",copyId:null}],placed:S.date,placedAt:S.time,member,newCust:false,custom:true,special:true,fee:cfg().shop.acquisitionFee};
-  S.orders.push(o);reserveFor(o);log(`Special request #${o.id} (entered by hand): ${itemDef(itemId).name}${member?" (Golden Ticket)":""}. It waits until she fills or declines it.`,"Shop")}
+  S.orders.push(o);reserveFor(o,true);log(`Special request #${o.id} (entered by hand): ${itemDef(itemId).name}${member?" (Golden Ticket)":""}. It waits until she fills or declines it.`,"Shop")}
 /** Shop Cycle: a seller may walk in (if she's aboard); buyers order from every permitted plane. */
 function shopCycleRun(t){
   const ev={seller:false,orders:0};
