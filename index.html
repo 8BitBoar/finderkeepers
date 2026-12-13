@@ -2226,7 +2226,6 @@ function renderTop(){
   <nav class="tabs">${TABS.map(([id,n])=>`<button class="${UI.tab===id?"cur":""}" data-tab="${id}">${n}</button>`).join("")}</nav>`;
 }
 function renderFoot(){$("#foot").innerHTML=`FinderKeepers ${VERSION} · milestone ${MILESTONE} · <a href="#" data-act="credits">Credits &amp; licenses</a>`}
-const soon=(n,what)=>`<div class="soon">Arrives in milestone ${n}: ${what}</div>`;
 
 function startView(){
   const today=isoD(new Date());
@@ -2269,7 +2268,7 @@ const VIEWS={
     <p class="tiny muted" style="margin-top:8px">Stats level on their own from what she does; there are no points to assign. XP to the next level = 100 × the current level.</p></div>
    <div class="panel"><h3>Unopened packs <span class="meta">${S.packs.length}</span></h3>
     ${S.packs.length?`<ul class="small">${Object.entries(packs).map(([k,n])=>`<li>${n} × ${esc(k)}</li>`).join("")}</ul>`:`<p class="empty">None yet. A Perk Pack every 5 levels in any stat; that stat's pack every 10.</p>`}
-    ${soon(3,"opening packs, pity and card ranks.")}</div>
+    ${S.packs.length?`<p><button class="btn small" data-tab="cards">Open them on the Cards tab</button></p>`:""}</div>
    ${STATS.map(card).join("")}</div>`;
  },
  map(){
@@ -2292,7 +2291,7 @@ const VIEWS={
      <dt>Le Comptoir</dt><dd>${S.open?`Open · ${plural(S.cyclesToday||0,"Shop Cycle")} today`:"Closed"}</dd>
      <dt>Late hours</dt><dd>${isLate()?`<span class="tag warn">Now</span> actions take ${c.clock.lateMult}×`:`after ${c.clock.lateHours} h awake (${fmtTime(S.awakeSince+c.clock.lateHours*60)})`}</dd></dl>
     <div class="row" style="margin-top:10px"><span class="small muted">Wait</span>${[20,60,120,240].map(m=>`<button class="btn small ghost" data-act="wait" data-m="${m}">${fmtDur(m)}</button>`).join("")}</div>
-    <p class="tiny muted">The clock moves only when she acts or waits. While the shop is open, every ${S.shopCycleMinutes}-minute Shop Cycle the clock crosses runs (sellers and buyers in milestone 6).</p>
+    <p class="tiny muted">The clock moves only when she acts or waits. Every ${S.shopCycleMinutes}-minute Shop Cycle the clock crosses runs: orders arrive open or closed, and walk-in sellers only while the shop is open.</p>
    </div>
    <div class="panel"><h3>Planes <span class="meta">${disc.length} found of ${S.planes.length}</span></h3>
     <table><tr><th>Plane</th><th>Heat</th><th>Permit</th><th></th></tr>${disc.map(x=>`<tr><td>${esc(x.name)}${x.id===p.id?' <span class="tag">here</span>':""}${S.location.travel?.to===x.id?' <span class="tag warn">bound for</span>':""}</td><td>${hv(x)} <span class="tag ${isBurned(x)?"bad":heatBand(x.heat)[1]}">${isBurned(x)?"Burned":heatBand(x.heat)[0]}</span></td>
@@ -2431,7 +2430,7 @@ const VIEWS={
     <button class="btn small ghost" data-act="clsReplay">See the class pick again</button>
     <label class="f" style="margin-top:10px">Jeff</label>
     <button class="btn small ${S.jeffAboard?"on":"ghost"}" data-act="jeff">${S.jeffAboard?"Jeff is aboard — send him home to Krakoa":"Bring Jeff aboard"}</button>
-    <p class="tiny muted">Aboard, he halves appraisal time and earns ${cr(cfg().money.jeffWage)} on days he works the counter (appraisals arrive in milestone 6).</p></div>
+    <p class="tiny muted">Aboard, he halves appraisal time and earns ${cr(cfg().money.jeffWage)} on days he works the counter.</p></div>
    <div class="panel"><h3>Tunables</h3><p class="tiny muted">Changes only affect the future and are logged. <b>[default]</b> marks values the Dump Doc didn't set.</p>
     <table>${Object.entries(SETTING_INFO).map(([k,[label,flag]])=>{const v=getPath(S.settings,k);return `<tr><td class="small">${esc(label)} ${flag?`<span class="tag">${flag}</span>`:""}</td><td>${typeof v==="boolean"?`<input type="checkbox" data-tun="${k}" ${v?"checked":""}>`:`<input type="number" step="any" data-tun="${k}" value="${v}" style="width:90px">`}</td></tr>`}).join("")}</table>
     <div class="row" style="margin-top:8px"><button class="btn ghost small" data-act="resetTun">Reset all</button></div></div>`:""}</div>`;
