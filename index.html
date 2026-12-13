@@ -201,7 +201,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.15.1",MILESTONE=15;
+const APP="finderkeepers",VERSION="0.15.2",MILESTONE=15;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -1222,6 +1222,8 @@ const jobName=j=>j.revealed?locDef(j.locationId)?.name||j.locationId:"?";
 const lineHolds=p=>!!(p&&(p.jobs||[]).length&&p.leftOn&&daysBetween(p.leftOn,S.date)<J().lineDays);
 const lineUntil=p=>p?.leftOn?addDays(p.leftOn,J().lineDays):null;
 /** Where crews can run jobs: the plane the train is on, or a line that still holds. */
+/** A plane whose jobs she can look at from elsewhere: its line is holding, or she scouted it. */
+const lineViewable=p=>!!p&&(lineHolds(p)||!!p.scouted);
 function jobPlaneWhyNot(p){if(!p)return "Unknown plane";if(isBurned(p))return `${p.name}'s line is Burned`;
   const here=p.id===S.location.planeId&&!S.location.travel;if(!here&&!lineHolds(p))return "Jobs run on the plane the train is on, or a line that's still holding";return null}
 function revealJob(planeId,id){const p=S.planes.find(x=>x.id===planeId),j=p?.jobs.find(x=>x.id===id);if(!j||j.revealed)return;
@@ -2908,9 +2910,9 @@ const VIEWS={codex:codexView,
     ${S.location.travel?`<p class="small"><span class="tag warn">Under way</span> to <b>${esc(planeName(S.location.travel.to))}</b>, arriving ${fmtTime(S.time+S.location.travel.left)} (${fmtDur(S.location.travel.left)}). She keeps working while the train travels.</p>
       <button class="btn small ghost" data-act="waitArrive">Wait until arrival</button>`:""}
     ${(()=>{const w=whispers(p.id),l=leads(p.id);return `<p class="small" style="margin-top:8px"><b>Whispers ${Math.round(w.total)}%</b> <span class="muted">(${w.total>0?`${bucketText(w.total)} job`:"no extra jobs"}${w.parts.length?`; ${w.parts.map(([n,v])=>`${esc(n)} ${Math.round(v)}%`).join(", ")}`:""})</span><br><b>Leads ${Math.round(l.total)}%</b> <span class="muted">(${l.total>0?`${bucketText(l.total)} Secondary Target per room`:"no extra Secondary Targets"}${l.parts.length?`; ${l.parts.map(([n,v])=>`${esc(n)} ${Math.round(v)}%`).join(", ")}`:""})</span></p>`})()}
-    <h4 class="serif" style="margin-top:10px">${UI.lineFor&&UI.lineFor!==p.id&&lineHolds(S.planes.find(x=>x.id===UI.lineFor))?`The line on ${esc(planeName(UI.lineFor))} <span class="tag">holds to ${fmtShort(lineUntil(S.planes.find(x=>x.id===UI.lineFor)))}</span> <button class="btn small ghost" data-act="lineFor" data-id="">Back to ${esc(p.name)}</button>`:"Jobs on the line"}</h4>
+    <h4 class="serif" style="margin-top:10px">${UI.lineFor&&UI.lineFor!==p.id&&lineViewable(S.planes.find(x=>x.id===UI.lineFor))?`The line on ${esc(planeName(UI.lineFor))} ${(()=>{const q=S.planes.find(x=>x.id===UI.lineFor);return lineHolds(q)?`<span class="tag">holds to ${fmtShort(lineUntil(q))}</span>`:`<span class="tag">scouted</span> <span class="tiny muted">crews can go once the train is there</span>`})()} <button class="btn small ghost" data-act="lineFor" data-id="">Back to ${esc(p.name)}</button>`:"Jobs on the line"}</h4>
     <p class="tiny muted">${plural(S.guild.muets.filter(muetReady).length,"Muet")} ready · ${crewsFree()} of ${plural(SEB.crewSlots(),"crew slot")} free tonight · <a href="#" data-tab="guild">Les Muets</a></p>
-    ${lineView(UI.lineFor&&lineHolds(S.planes.find(x=>x.id===UI.lineFor))?UI.lineFor:p.id)}
+    ${lineView(UI.lineFor&&lineViewable(S.planes.find(x=>x.id===UI.lineFor))?UI.lineFor:p.id)}
    </div>
    <div class="panel"><h3>Time <span class="meta">awake ${fmtDur(awakeMins())}</span></h3>
     <dl class="kv"><dt>Now</dt><dd>${fmtDate(S.date)}, ${fmtTime(S.time)}</dd>
@@ -2920,7 +2922,7 @@ const VIEWS={codex:codexView,
     <p class="tiny muted">The clock moves only when she acts or waits. Every ${S.shopCycleMinutes}-minute Shop Cycle the clock crosses runs: orders arrive open or closed, and walk-in sellers only while the shop is open.</p>
    </div>
    <div class="panel"><h3>Planes <span class="meta">${disc.length} found of ${S.planes.length}</span></h3>
-    <table><tr><th>Plane</th><th>Heat</th><th>Rep</th><th>Permit</th><th></th></tr>${disc.map(x=>`<tr><td>${esc(x.name)}${x.id===p.id?' <span class="tag">here</span>':""}${activeRumors(x.id).length?` <span class="tag ok" title="${esc(activeRumors(x.id).map(r=>[r.whispers&&`+${r.whispers}% Whispers`,r.leads&&`+${r.leads}% Leads`].filter(Boolean).join(", ")+` until ${fmtShort(r.until)}`).join("; "))}">rumor</span>`:""}${x.scouted&&x.id!==p.id?' <span class="tag">scouted</span>':""}${x.id!==p.id&&lineHolds(x)?` <span class="tag" title="Its jobs stay as she left them until then; crews can still run them">line holds to ${fmtShort(lineUntil(x))}</span> <button class="btn small ghost" data-act="lineFor" data-id="${x.id}">Jobs</button>`:""}${S.location.travel?.to===x.id?' <span class="tag warn">bound for</span>':""}</td><td>${hv(x)} <span class="tag ${isBurned(x)?"bad":heatBand(x.heat)[1]}">${isBurned(x)?"Burned":heatBand(x.heat)[0]}</span></td>
+    <table><tr><th>Plane</th><th>Heat</th><th>Rep</th><th>Permit</th><th></th></tr>${disc.map(x=>`<tr><td>${esc(x.name)}${x.id===p.id?' <span class="tag">here</span>':""}${activeRumors(x.id).length?` <span class="tag ok" title="${esc(activeRumors(x.id).map(r=>[r.whispers&&`+${r.whispers}% Whispers`,r.leads&&`+${r.leads}% Leads`].filter(Boolean).join(", ")+` until ${fmtShort(r.until)}`).join("; "))}">rumor</span>`:""}${x.scouted&&x.id!==p.id?' <span class="tag">scouted</span>':""}${x.id!==p.id&&lineHolds(x)?` <span class="tag" title="Its jobs stay as she left them until then; crews can still run them">line holds to ${fmtShort(lineUntil(x))}</span> <button class="btn small ghost" data-act="lineFor" data-id="${x.id}">Jobs</button>`:x.id!==p.id&&x.scouted?` <button class="btn small ghost" data-act="lineFor" data-id="${x.id}" title="See the jobs she scouted there">Jobs</button>`:""}${S.location.travel?.to===x.id?' <span class="tag warn">bound for</span>':""}</td><td>${hv(x)} <span class="tag ${isBurned(x)?"bad":heatBand(x.heat)[1]}">${isBurned(x)?"Burned":heatBand(x.heat)[0]}</span></td>
      <td class="small">${x.rep||0} <span class="tiny muted">${fmtRep(x.repXp||0)}/${10*((x.rep||0)+1)}</span></td><td class="small">${x.permit?(x.permit.tier==="home"?"home":`${esc(x.permit.tier)} · to ${fmtShort(x.permit.expires)}`):`<button class="btn small ghost" data-act="permit" data-id="${x.id}">Permit · ${cr(permitCost(x.id))}</button>`}</td>
      <td>${x.id!==p.id&&!S.location.travel?`<button class="btn small" data-act="hop" data-id="${x.id}" ${canHop(x.id)?`disabled title="${esc(canHop(x.id))}"`:""}>Hop</button>`:""}${nothingPersonalReady()&&x.heat>0?` <button class="btn small ghost" data-act="np" data-id="${x.id}" title="Nothing Personal: reset this plane's Heat to 0">Nothing Personal</button>`:""}</td></tr>`).join("")}</table>
     <label class="f" style="margin-top:10px">Chart a new plane (2 h, ${cfg().travel.hopMana} mana)</label>
