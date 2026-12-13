@@ -132,6 +132,14 @@ label.f{display:block;font-size:12.5px;color:var(--muted);margin:6px 0 2px}
 .loot.pile{min-height:60px;min-width:220px;max-width:340px;padding:6px;border:1px dashed var(--line);border-radius:4px}
 .loot.duffel{min-height:60px;width:150px;padding:6px;border:1px dashed #5fb3a5;border-radius:4px;background:rgba(63,107,69,.12)}
 .panel.inset{background:rgba(94,22,33,.12)}
+#intake .inBtn{position:fixed;right:18px;bottom:18px;width:46px;height:46px;border-radius:50%;background:var(--onyx,#202024);border:1px solid #B08D57;color:#d6b57a;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:900;box-shadow:0 2px 12px rgba(0,0,0,.5)}
+#intake .inBtn:hover{background:#5E1621}
+#intake .inCount{position:absolute;top:-4px;right:-4px;background:#5E1621;color:#E7D9BD;border:1px solid #B08D57;border-radius:9px;font-size:11px;padding:0 5px;line-height:16px}
+#intake .inPanel{position:fixed;right:18px;bottom:18px;width:400px;max-width:calc(100vw - 36px);max-height:calc(100vh - 36px);overflow:auto;background:#1a1a1e;border:1px solid #B08D57;border-radius:8px;padding:14px;z-index:900;box-shadow:0 12px 40px rgba(0,0,0,.6);color:#E7D9BD}
+#intake textarea{min-height:0;width:100%;box-sizing:border-box;background:#121215;color:#E7D9BD;border:1px solid #3a3a42;border-radius:4px;padding:8px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+#intake .inGrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}#intake .inGrid select{width:100%;margin-top:2px}
+#intake .inQueue{max-height:220px;overflow:auto;border:1px solid #2c2c33;border-radius:4px}
+#intake .inRow{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid #2c2c33;font-size:13px}#intake .inRow:last-child{border-bottom:0}
 .mark{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:6px 0;background:rgba(32,32,36,.6)}
 .seller{border:1px solid var(--line);border-radius:6px;padding:10px;background:rgba(94,22,33,.15)}
 .ticket{position:relative;max-width:300px;height:92px;margin:6px 0 10px;border-radius:8px;background:linear-gradient(135deg,#17171a,#0b0b0d);border:2px solid var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 0 0 4px #0b0b0d,inset 0 0 0 5px rgba(214,181,122,.5)}
@@ -176,7 +184,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.12.2",MILESTONE="12b";
+const APP="finderkeepers",VERSION="0.13.0",MILESTONE=13;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -959,8 +967,8 @@ const GH={
     if(!r.ok){const e=new Error(`GitHub ${r.status} saving ${path}`);e.status=r.status;throw e}
     return (await r.json()).content.sha;
   },
-  async loadDBs(){const [pd,cd,ld,id,nd,xd]=await Promise.all([this.get("planes.json"),this.get("cards.json"),this.get("locations.json"),this.get("items.json"),this.get("codenames.json"),this.get("currencies.json")]);const db=lsGet(LS.db,{})||{};
-    if(pd){setPlanes(pd.data);db.planes=pd.data}if(cd){setCards(cd.data);db.cards=cd.data}if(ld){setLocations(ld.data);db.locations=ld.data}if(id){setItems(id.data);db.items=id.data}if(nd){setCodenames(nd.data);db.codenames=nd.data}if(xd){setCurrencies(xd.data);db.currencies=xd.data}
+  async loadDBs(){const [pd,cd,ld,id,nd,xd,td]=await Promise.all([this.get("planes.json"),this.get("cards.json"),this.get("locations.json"),this.get("items.json"),this.get("codenames.json"),this.get("currencies.json"),this.get("targets.json")]);const db=lsGet(LS.db,{})||{};
+    if(pd){setPlanes(pd.data);db.planes=pd.data}if(cd){setCards(cd.data);db.cards=cd.data}if(ld){setLocations(ld.data);db.locations=ld.data}if(id){setItems(id.data);db.items=id.data}if(nd){setCodenames(nd.data);db.codenames=nd.data}if(xd){setCurrencies(xd.data);db.currencies=xd.data}if(td){setTargets(td.data);db.targets=td.data}
     if(S){migrate(S);recomputeDerived()}lsSet(LS.db,db);return {planes:!!pd,cards:!!cd,locations:!!ld,items:!!id,codenames:!!nd}},
   async pullSave(force){
     const rem=await this.get("save.json");
@@ -1246,7 +1254,7 @@ function rollSlot(L,rank,planeId,lf,label){
   const it=rollItemFor(L,rank,label);if(!it)return null;return {fid,itemId:it.id,cond:rollCondition(label+"c")}}
 /** One Secondary Target's loot. */
 function rollTarget(L,rank,planeId,crew,label,forceKind){
-  const kind=forceKind||pickTargetKind(L),K=TKINDS[kind],[a,b]=K.slots;let n=a+Math.floor(rng(label+"s")*(b-a+1))+rollCount(cardVal("targetItems")/100,label+"dp");
+  const kind=forceKind||pickTargetKind(L),K=tk(kind),[a,b]=K.slots;let n=a+Math.floor(rng(label+"s")*(b-a+1))+rollCount(cardVal("targetItems")/100,label+"dp");
   for(const m of crew)if(m.traits.includes("Fast Hands")&&rng(label+"fh"+m.id)<cfg().loot.fastHands/100)n++;
   const lf=crew.filter(m=>m.traits.includes("Light Fingers")).length,out=[];
   for(let i=0;i<n;i++){const s=rollSlot(L,rank,planeId,lf,label+"i"+i);if(s)out.push(s)}return {kind,name:K.name,found:out}}
@@ -1510,7 +1518,7 @@ function rollMarkRooms(m){
     const targets=last?[]:Array.from({length:1+Math.floor(rng("mtn"+i)*2)+rollCount(lead/100,"mlead"+i)},(_,k)=>pickTargetKind(L));
     m.rooms.push({role,diff,revealed:false,targets})}
   let g=GUAR[L.rarity];if(L.rarity==="R"&&rng("mguar")<0.2)g="M";
-  m.primary={kind:(TKINDS.hoard.only||[]).includes(L.id)?"hoard":"vaultroom",guaranteed:g};
+  m.primary={kind:pickPrimary(L),guaranteed:g};
 }
 function buyMark(locationId){
   const L=locDef(locationId);if(!L||!S.locations[locationId]){toast("Pick one of her Locations");return}
@@ -1519,7 +1527,7 @@ function buyMark(locationId){
   const cost=H().buyCost[L.rarity];if(!spendIntel(cost))return;
   const p=planes[Math.floor(rng("buyMark")*planes.length)],m=addMark(p.id,locationId,"bought");
   log(`Bought a Mark (${cost} Intel): ${L.name} on ${p.name}, rank ${m.rank}, ${plural(m.rooms.length,"room")}. Expires ${fmtShort(m.expires)}.`,"Intel");
-  UI.modal={type:"rumor",line:`A Mark: ${L.name} on ${p.name}. ${plural(m.rooms.length,"room")}, difficulty ${markDiff(m)}; the Primary Target is a ${TKINDS[m.primary.kind].name.toLowerCase()} with a guaranteed ${RAR[m.primary.guaranteed]} piece. It goes cold ${fmtShort(m.expires)}.`,plane:p.name};commit();render()}
+  UI.modal={type:"rumor",line:`A Mark: ${L.name} on ${p.name}. ${plural(m.rooms.length,"room")}, difficulty ${markDiff(m)}; the Primary Target is a ${tk(m.primary.kind).name.toLowerCase()} with a guaranteed ${RAR[m.primary.guaranteed]} piece. It goes cold ${fmtShort(m.expires)}.`,plane:p.name};commit();render()}
 
 /* ---------------- casing ---------------- */
 function casingOdds(m,level,seb){const d=markDiff(m);let pct=H().casingBase+3*(level-d/2)+5*Math.floor(lvOf("DEX")/10);if(seb)pct+=cardVal("daywalker");return Math.round(Math.min(95,Math.max(5,pct)))}
@@ -1641,7 +1649,7 @@ function markCard(m){
   return `<div class="mark"><div class="row" style="justify-content:space-between"><div><b>${esc(L.name)}</b> <span class="tag">${RAR[L.rarity]}</span> <span class="tiny muted">${esc(planeName(m.planeId))} · rank ${m.rank} · difficulty ${markDiff(m)} · goes cold ${fmtShort(m.expires)}</span></div>
     <button class="btn small" data-act="planHeist" data-id="${m.id}" ${hasCar("guild")?"":"disabled title=\"Needs the Guild Car\""}>Plan the heist</button></div>
    <div class="small" style="margin-top:4px">${m.rooms.map((r,i)=>roomChip(r,i,m)+(!r.revealed&&im?` <button class="btn small ghost" data-act="insideMan" data-id="${m.id}" data-i="${i}" title="Inside Man">${im>=3&&S.daily?.insideMan!==S.date?"free":"1 Intel"}</button>`:"")).join(" ")}
-    <span class="tiny muted">· Primary: a ${esc(TKINDS[m.primary.kind].name.toLowerCase())} + a guaranteed ${RAR[m.primary.guaranteed]}${locDef(m.locationId).rarity==="R"||locDef(m.locationId).rarity==="M"?` (${H().vehiclePct}% it's a vehicle)`:""}</span></div>
+    <span class="tiny muted">· Primary: a ${esc(tk(m.primary.kind).name.toLowerCase())} + a guaranteed ${RAR[m.primary.guaranteed]}${locDef(m.locationId).rarity==="R"||locDef(m.locationId).rarity==="M"?` (${H().vehiclePct}% it's a vehicle)`:""}</span></div>
    <div class="row small" style="margin-top:6px;gap:6px;flex-wrap:wrap">${m.cased?'<span class="tag ok">cased</span>':cs?`<span class="tag warn">${esc(muetBy(cs.muetId)?.codename||"a Muet")} is casing it tonight (${cs.chance}%)</span>`:`
      ${cand.length?`<select id="case-${m.id}">${cand.map(x=>`<option value="${x.id}">${esc(x.codename)} (${x.role} L${x.level}, ${casingOdds(m,x.level,false)}%)</option>`).join("")}</select><button class="btn small ghost" data-act="muetCase" data-id="${m.id}" ${crewsFree()?"":"disabled"}>Send to case · tonight</button>`:`<span class="tiny muted">A Lookout or Ghost can case it.</span>`}
      ${cardVal("daywalker")?`<button class="btn small ghost" data-act="sebCase" data-id="${m.id}" ${isDay()&&S.location.planeId===m.planeId&&!S.location.travel?"":"disabled"} title="Daywalker: in daylight, on ${esc(planeName(m.planeId))}">Case it herself · ${fmtDur(H().sebCaseMin)} · ${casingOdds(m,lvOf("DEX"),true)}%</button>`:""}${m.caseFailed?` <span class="tag warn">noticed ${m.caseFailed}×</span>`:""}`}</div>
@@ -2190,16 +2198,20 @@ function salonView(){
 /* ================================================================
    WHISPERS, LEADS, TARGET KINDS AND INTEL SPENDS (Build Spec §5b, milestone 11)
    ================================================================ */
-const TKINDS={
- jewelbox:{name:"Jewelry box",size:"Tiny",slots:[1,1],locks:0},lockbox:{name:"Lockbox",size:"Tiny",slots:[1,2],locks:0},
- case:{name:"Display case",size:"Small",slots:[1,2],locks:0},cabinet:{name:"Cabinet",size:"Small",slots:[1,3],locks:0},crate:{name:"Crate",size:"Small",slots:[1,3],locks:0},
- safe:{name:"Safe",size:"Medium",slots:[2,4],locks:0},strongbox:{name:"Strongbox",size:"Medium",slots:[3,5],locks:0},
- armoire:{name:"Armoire",size:"Large",slots:[4,6],locks:1},depositwall:{name:"Deposit wall",size:"Large",slots:[4,7],locks:1},
- vaultroom:{name:"Vault room",size:"Huge",slots:[6,10],locks:2},hoard:{name:"Hoard",size:"Huge",slots:[8,12],locks:2,only:["dragons-lair","royal-treasury"]}};
+/** Target kinds come from targets.json (milestone 13). */
+const DEFAULT_TARGETS={"notes":"Targets: what holds loot in a room. size is Tiny, Small, Medium, Large or Huge (a Location's size odds live in Settings, under jobs). items is [min, max] item slots before Leads, Deep Pockets and Fast Hands. onlyAt limits a Target to those Location ids. primary:true marks a Huge Target that can be a heist's Primary Target: a Location uses its own primary Targets (onlyAt) if it has any, otherwise the general ones. Ids never change once used; saves store them.","targets":[{"id":"jewelbox","name":"Jewelry Box","size":"Tiny","items":[1,1],"flavor":"Velvet lining, one good piece, no lock worth the name.","description":"A small lacquered box on a dressing table, lined in velvet and meant to look precious. It usually holds one piece someone wears often enough to leave out. Crews take the contents and leave the box, which makes the owner doubt their own memory for a day or two."},{"id":"lockbox","name":"Lockbox","size":"Tiny","items":[1,2],"flavor":"Locked, portable, and very easy to carry off.","description":"A steel cash box with a cheap lock, the kind kept in a desk drawer or under a counter. It holds whatever someone wanted out of sight but within reach. Small enough that a crew sometimes takes the whole thing and lets Seb open it at home."},{"id":"case","name":"Display Case","size":"Small","items":[1,2],"flavor":"Glass is only a suggestion.","description":"A glass-topped case with a brass frame, built to show things off to people who aren't meant to touch them. The lock is usually the weakest part. Whatever sits inside was chosen to be admired, which tends to mean it's worth something."},{"id":"cabinet","name":"Cabinet","size":"Small","items":[1,3],"flavor":"Every cabinet has a drawer nobody's supposed to open.","description":"A wooden cabinet of drawers and doors, part furniture and part filing system. Most of it is clutter; a crew goes through it fast for the few drawers that are kept locked or kept too tidy."},{"id":"crate","name":"Crate","size":"Small","items":[1,3],"flavor":"Stenciled, nailed shut, and labeled 'machine parts'.","description":"A shipping crate waiting in a back room or a loading bay, nailed shut and stenciled with a manifest number. The paperwork rarely matches what's inside. Muscle pries it open; whatever fits the bag comes home."},{"id":"safe","name":"Safe","size":"Medium","items":[2,4],"flavor":"A combination is just a secret someone wrote down.","description":"A squat iron safe bolted to the floor, with a dial lock and a maker's plate polished by nervous thumbs. It holds the things an owner really worries about. A good Cracksman reads it like a conversation."},{"id":"strongbox","name":"Strongbox","size":"Medium","items":[3,5],"flavor":"Reinforced corners, riveted bands, and plenty inside.","description":"A heavy banded chest, the sort carried between buildings under guard and then left in a back room. Its corners are reinforced against dropping, not against patience. It holds more than it looks like it should."},{"id":"armoire","name":"Armoire","size":"Large","items":[4,6],"flavor":"Coats in front, valuables behind the false panel.","description":"A tall wardrobe of dark wood, too heavy to move and too grand to suspect. The good things live behind the coats, in a false back or a locked compartment the household pretends isn't there."},{"id":"depositwall","name":"Deposit Wall","size":"Large","items":[4,7],"flavor":"Rows of little doors, each one somebody's secret.","description":"A wall of numbered safe-deposit boxes in a back vault, each with its own small lock. Nobody inside the building knows what all of them hold. Crews work along the rows, taking what fits and leaving the rest locked."},{"id":"vaultroom","name":"Vault Room","size":"Huge","items":[6,10],"primary":true,"flavor":"The door is the expensive part. Everything else is profit.","description":"A walk-in vault behind a door that weighs more than the train's engine, lined with shelves, drawers and boxes. It's where a place keeps what it can't afford to lose, which is why it's always the last room. Getting in takes the whole plan; getting out takes a bag with room left."},{"id":"hoard","name":"Hoard","size":"Huge","items":[8,12],"onlyAt":["dragons-lair","royal-treasury"],"primary":true,"flavor":"Some collections are counted by the ton.","description":"A heap of coin, plate, crowns and old trophies built up over generations by something that never spends. It shifts underfoot and clinks when anyone breathes. Only the oldest, richest places keep one, and no crew ever carries it all."}]};
+let TKINDS={};
+function setTargets(d){const l=(d&&Array.isArray(d.targets))?d.targets:[];TKINDS=Object.fromEntries(l.filter(x=>x&&x.id&&Array.isArray(x.items)).map(x=>[x.id,{name:x.name||x.id,size:x.size||"Small",slots:x.items,only:Array.isArray(x.onlyAt)&&x.onlyAt.length?x.onlyAt:null,primary:!!x.primary,flavor:x.flavor||"",description:x.description||""}]))}
+const tk=id=>TKINDS[id]||{name:id||"Target",size:"Small",slots:[1,2]};
+const allowedAt=(k,L)=>!k.only||k.only.includes(L.id);
+/** The Primary Target: a Location's own primary Targets if it has any, otherwise the general ones. */
+function pickPrimary(L){const E=Object.entries(TKINDS).filter(([,k])=>k.primary),own=E.filter(([,k])=>k.only&&k.only.includes(L.id)),gen=E.filter(([,k])=>!k.only);
+  const pool=own.length?own:gen.length?gen:Object.entries(TKINDS).filter(([,k])=>k.size==="Huge"&&allowedAt(k,L));return pool.length?pool[Math.floor(rng("primary")*pool.length)][0]:"vaultroom"}
 const TSIZES=["Tiny","Small","Medium","Large","Huge"];
 function pickTargetKind(L){
   const odds=cfg().jobs.sizeOdds[L.rarity]||cfg().jobs.sizeOdds.C,size=weightedPick(Object.fromEntries(TSIZES.map((s,i)=>[s,odds[i]])),"tsize");
-  const ks=Object.entries(TKINDS).filter(([,k])=>k.size===size&&(!k.only||k.only.includes(L.id)));return ks[Math.floor(rng("tkind")*ks.length)][0]}
+  let ks=Object.entries(TKINDS).filter(([,k])=>k.size===size&&allowedAt(k,L));if(!ks.length)ks=Object.entries(TKINDS).filter(([,k])=>allowedAt(k,L)&&k.size!=="Huge");if(!ks.length)ks=Object.entries(TKINDS);
+  return ks.length?ks[Math.floor(rng("tkind")*ks.length)][0]:"crate"}
 /** A line holds its stops for a few days after she leaves. */
 const activeRumors=planeId=>(S.rumors||[]).filter(r=>r.planeId===planeId&&r.until>S.date);
 /** Whispers % on a plane, with what makes it up. */
@@ -2434,6 +2446,126 @@ function runBuyItNow(day){const L=[];if(!S.members.count)return L;
     L.push(`A member bought the ${d.name} at its Buy It Now price: ${cr(price)}. Krakoa's 5%: ${cr(r2(price*cfg().money.krakoaPct/100))}.`);log(`Buy It Now: ${d.name} sold for ${cr(price)}.`,"Salon")}
   return L}
 function freeFlatcars(){return vehicleCap()-Object.values(S.copies).filter(c=>c.place==="flatcar").length}
+
+/* ================================================================
+   CARD INTAKE (Build Spec milestone 13)
+   Paste a Magic card or a D&D item; queue it in intake.json in the data
+   repo for the content chat to turn into an item, Location, vehicle or Target.
+   The panel lives outside #app so a re-render never eats what she's typing.
+   ================================================================ */
+const INTAKE_NOTE="Raw cards queued in FinderKeepers for the content chat. Turn each entry into an original item, Location, vehicle or Target, following the Thief Seb Content Guide: a new name, flavor and description, every number resolved. Never reuse the card's rules text, flavor text or book text. 'chat' means the chat decides.";
+const ITAGS=["Jewelry","Art","Antique","Curio","Arcane","Tome","Tech","Data","Currency","Weapon","Armor","Tools","Regalia","Luxury"];
+const IKINDS=["Item","Location","Vehicle","Target"];
+const LS_INTAKE="fk.intake";
+const IN=()=>UI.intake||(UI.intake={open:false,mode:"MTG",text:"",flavor:"",kind:"auto",tag:"auto",rarity:"auto",busy:false,status:""});
+let INTAKE=(()=>{try{return JSON.parse(localStorage.getItem(LS_INTAKE))||{entries:[]}}catch(e){return {entries:[]}}})();
+let intakeSha=null;
+function intakeLocal(){try{localStorage.setItem(LS_INTAKE,JSON.stringify(INTAKE))}catch(e){}}
+const MTG_TYPE=/^((?:Legendary|Basic|Snow|World)\s+)*(Creature|Instant|Sorcery|Artifact|Enchantment|Land|Planeswalker|Battle|Kindred|Tribal|Plane)\b.*$/i;
+const DND_TYPE=/^(wondrous item|weapon|armor|ring|rod|staff|wand|potion|scroll|vehicle)\b[^,\n]*,\s*(common|uncommon|rare|very rare|legendary|artifact)/i;
+const DND_RAR={common:"C",uncommon:"U",rare:"R","very rare":"M",legendary:"M",artifact:"M"};
+/** Reads a pasted card: its name, type line and what the tool suggests. */
+function readCard(raw,mode){
+  const lines=String(raw||"").replace(/\r\n/g,"\n").split("\n").map(l=>l.trim()).filter(Boolean);
+  if(!lines.length)return null;
+  const first=lines[0],brace=first.indexOf("{"),name=(brace<0?first:first.slice(0,brace)).trim();
+  const out={name,typeLine:"",kind:"Item",rarity:null,tag:null,why:[]};
+  if(mode==="MTG"){
+    const tl=lines.find(l=>MTG_TYPE.test(l))||lines[1]||"";out.typeLine=tl;
+    if(/\bVehicle\b/i.test(tl)){out.kind="Vehicle";out.why.push("Vehicle subtype → a vehicle")}
+    else if(/\bLand\b/i.test(tl)){out.kind="Location";out.why.push("Land → a Location")}
+    else if(/\bArtifact\b/i.test(tl)){out.kind="Item";out.why.push("Artifact → an item");
+      if(/\bEquipment\b/i.test(tl)){out.tag="Weapon";out.why.push("Equipment → Weapon or Armor")}
+      else if(/\b(Treasure|Gold)\b/i.test(tl)){out.tag="Currency";out.why.push("Treasure → Currency")}
+      else if(/\bClue\b/i.test(tl)){out.tag="Data";out.why.push("Clue → Data")}
+      else if(/\bFood\b/i.test(tl)){out.tag="Luxury";out.why.push("Food → Luxury")}}
+    else out.why.push("Not an artifact, land or vehicle: treated as inspiration for an item");
+    if(/\bLegendary\b/i.test(tl)){out.rarity="M";out.why.push("Legendary → a named Mythic Rare")}
+  }else{
+    const tl=lines.find(l=>DND_TYPE.test(l))||lines[1]||"";out.typeLine=tl;const m=tl.match(DND_TYPE);
+    if(m){out.rarity=DND_RAR[m[2].toLowerCase()];out.why.push(`${m[2]} → ${RAR[out.rarity]}`);const ty=m[1].toLowerCase();
+      if(ty==="vehicle"){out.kind="Vehicle";out.why.push("Vehicle → a vehicle")}
+      const tg={weapon:"Weapon",armor:"Armor",ring:"Jewelry",rod:"Arcane",staff:"Arcane",wand:"Arcane",potion:"Arcane",scroll:"Tome"}[ty];if(tg){out.tag=tg;out.why.push(`${m[1]} → ${tg}`)}}
+    else out.why.push("No D&D type line with a rarity found; pick the rarity");
+  }
+  return out}
+const normName=s=>String(s||"").toLowerCase().replace(/^the\s+/,"").replace(/[^a-z0-9]/g,"");
+function lev(a,b){if(Math.abs(a.length-b.length)>3)return 9;const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
+/** Names already in her catalog (or the queue) that look like this one. */
+function dupesFor(name){const n=normName(name);if(n.length<3)return [];const out=[];
+  const pool=[...ICAT.items.map(i=>["item",i.name]),...LCAT.locations.map(l=>["Location",l.name]),...Object.values(TKINDS).map(k=>["Target",k.name]),...INTAKE.entries.map(e=>["queued",e.name])];
+  for(const [k,nm] of pool){const m=normName(nm);if(!m)continue;if(m===n||(n.length>=5&&m.length>=5&&(m.includes(n)||n.includes(m)))||(n.length>=6&&lev(n,m)<=2))out.push(`${nm} (${k})`)}
+  return [...new Set(out)].slice(0,4)}
+/** Resolves the chosen or Random fields and adds the card to the queue. */
+function intakeAdd(){
+  const u=IN(),card=readCard(u.text,u.mode);if(!card){toast("Paste a card first");return}
+  let kind=u.kind==="auto"?card.kind:u.kind,kindRandom=false;if(kind==="random"){kind=IKINDS[Math.floor(Math.random()*IKINDS.length)];kindRandom=true}
+  let rarity=u.rarity==="auto"?(card.rarity||null):u.rarity;if(!rarity){toast("Pick a rarity");return}
+  let tag,tagRandom=false;
+  if(kind==="Location"||kind==="Target")tag="chat";else if(kind==="Vehicle")tag="Vehicle";
+  else{tag=u.tag==="auto"?(card.tag||"chat"):u.tag;if(tag==="random"){tag=ITAGS[Math.floor(Math.random()*ITAGS.length)];tagRandom=true}}
+  const e={id:`in${Date.now().toString(36)}`,source:u.mode==="MTG"?"Magic: The Gathering":"D&D",name:card.name,typeLine:card.typeLine,kind,rarity:RAR[rarity],tag:tag==="chat"?"chat decides":tag,
+    text:u.text.trim(),flavor:(u.flavor||"").trim()||undefined,added:S?.date||new Date().toISOString().slice(0,10)};
+  if(kindRandom)e.kindRandom=true;if(tagRandom)e.tagRandom=true;const d=dupesFor(card.name);if(d.length)e.similarTo=d;
+  INTAKE.entries.push(e);u.text="";u.flavor="";u.kind="auto";u.tag="auto";u.rarity="auto";intakeLocal();intakeRender();intakePush(`Intake: ${e.name}`);
+  toast(`Queued: ${e.name} → ${e.kind}${kindRandom?" (random)":""}`)}
+function intakeRemove(id){INTAKE.entries=INTAKE.entries.filter(e=>e.id!==id);intakeLocal();intakeRender();intakePush("Intake: removed an entry")}
+function intakeClear(){if(!INTAKE.entries.length)return;if(!confirm(`Clear all ${INTAKE.entries.length} queued cards? The file stays; its entries are emptied.`))return;
+  INTAKE.entries=[];intakeLocal();intakeRender();intakePush("Intake: cleared after processing")}
+function intakeFile(){return {note:INTAKE_NOTE,updated:new Date().toISOString(),count:INTAKE.entries.length,entries:INTAKE.entries}}
+async function intakePull(){if(!GH.ready())return;const u=IN();u.status="Loading intake.json…";intakeRender();
+  try{const r=await GH.get("intake.json");if(r){intakeSha=r.sha;INTAKE={entries:Array.isArray(r.data?.entries)?r.data.entries:[]};intakeLocal();u.status=`intake.json · ${plural(INTAKE.entries.length,"card")}`}else u.status="No intake.json yet; adding a card creates it"}
+  catch(e){u.status="Couldn't read intake.json: "+e.message}intakeRender()}
+async function intakePush(msg){const u=IN();if(!GH.ready()){u.status="Kept in this browser. Connect GitHub in Settings to save intake.json";intakeRender();return}
+  u.status="Saving…";intakeRender();
+  try{if(!intakeSha){const r=await GH.get("intake.json");intakeSha=r?.sha||null}intakeSha=await GH.put("intake.json",intakeFile(),intakeSha,msg);u.status=`Saved to intake.json · ${plural(INTAKE.entries.length,"card")}`}
+  catch(e){if(e.status===409||e.status===422){try{const r=await GH.get("intake.json");intakeSha=r?.sha||null;intakeSha=await GH.put("intake.json",intakeFile(),intakeSha,msg);u.status=`Saved to intake.json · ${plural(INTAKE.entries.length,"card")}`}catch(e2){u.status="Save failed: "+e2.message}}
+    else u.status="Save failed: "+e.message}
+  intakeRender()}
+function intakeCopy(){const txt=JSON.stringify(intakeFile(),null,1);
+  (navigator.clipboard?.writeText(txt)||Promise.reject()).then(()=>toast("Batch copied")).catch(()=>{const ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast("Batch copied")}catch(e){toast("Copy failed")}ta.remove()})}
+function intakeDownload(){const b=new Blob([JSON.stringify(intakeFile(),null,1)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="intake.json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
+/** The live read-out under the text box (updated without redrawing the text box). */
+function intakePreview(){const u=IN(),el=$("#inPrev");if(!el)return;const c=readCard(u.text,u.mode);
+  if(!c){el.innerHTML=`<span class="tiny muted">Paste the card: name first, then the type line and text.</span>`;return}
+  const kind=u.kind==="auto"?c.kind:u.kind,d=dupesFor(c.name);
+  el.innerHTML=`<div class="small"><b>${esc(c.name)}</b>${c.typeLine?` <span class="tiny muted">· ${esc(c.typeLine)}</span>`:""}</div>
+   <div class="tiny muted">Reads as: ${esc(kind==="random"?"a random type":kind)}${(u.rarity==="auto"?c.rarity:u.rarity)&&(u.rarity==="auto"?c.rarity:u.rarity)!=="auto"?`, ${RAR[u.rarity==="auto"?c.rarity:u.rarity]}`:""}${c.tag&&u.tag==="auto"&&(kind==="Item")?`, ${c.tag}`:""}${c.why.length?` (${esc(c.why.join("; "))})`:""}</div>
+   ${d.length?`<div class="tiny" style="color:var(--amber,#e0b45a)">Looks like: ${esc(d.join(", "))}</div>`:""}`}
+function intakeRender(){
+  let root=$("#intake");if(!root){root=document.createElement("div");root.id="intake";document.body.appendChild(root)}
+  const u=IN();
+  if(!u.open){root.innerHTML=`<button class="inBtn" data-in="open" title="Card intake" aria-label="Open card intake"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="2.5" width="13" height="19" rx="2" transform="rotate(-8 11 12)"/><path d="M8.3 8.6h6.4M8.9 12.3h4"/></svg>${INTAKE.entries.length?`<span class="inCount">${INTAKE.entries.length}</span>`:""}</button>`;return}
+  const locked=u.kind==="Location"||u.kind==="Target"||u.kind==="Vehicle";
+  root.innerHTML=`<div class="inPanel">
+   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><b class="serif" style="font-size:16px">Card intake</b><div class="tiny muted">Queue cards for the content chat; they're saved to intake.json in the data repo.</div></div><button class="btn small ghost" data-in="close">✕</button></div>
+   <div class="row" style="gap:4px;margin:10px 0"><button class="btn small ${u.mode==="MTG"?"":"ghost"}" data-in="mode" data-v="MTG">MTG card</button><button class="btn small ${u.mode==="DND"?"":"ghost"}" data-in="mode" data-v="DND">D&amp;D item</button></div>
+   <textarea id="inText" rows="7" style="height:130px" placeholder="${u.mode==="MTG"?"Name {cost}\nType line — Subtype\nRules text…":"Name\nWondrous item, rare (requires attunement)\nDescription…"}">${esc(u.text)}</textarea>
+   <textarea id="inFlavor" rows="2" placeholder="Flavor text (optional)" style="font-style:italic;margin-top:6px;height:46px">${esc(u.flavor)}</textarea>
+   <div id="inPrev" style="margin:6px 0 8px"></div>
+   <div class="inGrid">
+    <label class="tiny muted">Becomes<select data-in-f="kind"><option value="auto" ${u.kind==="auto"?"selected":""}>As suggested</option>${IKINDS.map(k=>`<option ${u.kind===k?"selected":""}>${k}</option>`).join("")}<option value="random" ${u.kind==="random"?"selected":""}>Random</option></select></label>
+    <label class="tiny muted">Rarity<select data-in-f="rarity"><option value="auto" ${u.rarity==="auto"?"selected":""}>${u.mode==="DND"?"From type line":"Pick one"}</option>${["C","U","R","M"].map(r=>`<option value="${r}" ${u.rarity===r?"selected":""}>${RAR[r]}</option>`).join("")}</select></label>
+    <label class="tiny muted">Tag<select data-in-f="tag" ${locked?"disabled":""}>${locked?`<option>${u.kind==="Vehicle"?"Vehicle":"Chat decides"}</option>`:`<option value="auto" ${u.tag==="auto"?"selected":""}>As suggested (else chat)</option>${ITAGS.map(g=>`<option ${u.tag===g?"selected":""}>${g}</option>`).join("")}<option value="random" ${u.tag==="random"?"selected":""}>Random</option><option value="chat" ${u.tag==="chat"?"selected":""}>Let the chat decide</option>`}</select></label>
+   </div>
+   <div class="row" style="gap:6px;margin-top:10px"><button class="btn" data-in="add">Add to queue</button><button class="btn small ghost" data-in="clearText">Clear text</button></div>
+   <h4 class="small" style="margin:14px 0 6px">Queue <span class="tiny muted">${plural(INTAKE.entries.length,"card")}</span></h4>
+   ${INTAKE.entries.length?`<div class="inQueue">${INTAKE.entries.map(e=>`<div class="inRow"><div><b>${esc(e.name)}</b> <span class="tiny muted">${esc(e.source==="D&D"?"D&D":"MTG")}</span><div class="tiny muted">${esc(e.kind)}${e.kindRandom?" (random)":""} · ${esc(e.rarity)} · ${esc(e.tag)}${e.tagRandom?" (random)":""}${e.similarTo?` · <span style="color:var(--amber,#e0b45a)">like ${esc(e.similarTo[0])}</span>`:""}</div></div><button class="btn small ghost" data-in="rm" data-id="${e.id}" title="Remove">✕</button></div>`).join("")}</div>`:`<p class="tiny muted">Empty. Added cards land here and in intake.json.</p>`}
+   <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn small ghost" data-in="copy" ${INTAKE.entries.length?"":"disabled"}>Copy batch</button><button class="btn small ghost" data-in="download" ${INTAKE.entries.length?"":"disabled"}>Download</button>${GH.ready()?`<button class="btn small ghost" data-in="pull">Reload</button>`:""}<button class="btn small ghost" data-in="clear" style="margin-left:auto;color:var(--red,#c8504a)" ${INTAKE.entries.length?"":"disabled"}>Clear</button></div>
+   <p class="tiny muted" style="margin-top:6px">${esc(u.status||(GH.ready()?"Connected to the data repo.":"Not connected: the queue stays in this browser until you connect GitHub in Settings."))}</p>
+   <p class="tiny muted">Upload intake.json to the content chat with the Content Guide; it writes originals (never the card's own text). Clear the queue after the batch is done.</p></div>`;
+  intakePreview()}
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-in]");if(!b||!b.closest("#intake"))return;const u=IN(),a=b.dataset.in;
+  if(a==="open"){u.open=true;intakeRender();if(GH.ready()&&!u.pulled){u.pulled=true;intakePull()}setTimeout(()=>$("#inText")?.focus(),30)}
+  else if(a==="close"){u.open=false;intakeRender()}
+  else if(a==="mode"){u.mode=b.dataset.v;u.rarity="auto";intakeRender()}
+  else if(a==="add")intakeAdd();else if(a==="rm")intakeRemove(b.dataset.id);else if(a==="clear")intakeClear();
+  else if(a==="copy")intakeCopy();else if(a==="download")intakeDownload();else if(a==="pull")intakePull();
+  else if(a==="clearText"){u.text="";u.flavor="";intakeRender()}});
+document.addEventListener("input",ev=>{const u=IN();if(ev.target.id==="inText"){u.text=ev.target.value;intakePreview()}else if(ev.target.id==="inFlavor")u.flavor=ev.target.value});
+document.addEventListener("change",ev=>{const f=ev.target.dataset?.inF;if(!f||!ev.target.closest("#intake"))return;IN()[f]=ev.target.value;intakeRender()});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&IN().open&&!UI.modal){IN().open=false;intakeRender()}});
 
 /* ================================================================
    NEW GAME
@@ -2937,10 +3069,10 @@ async function ghConnect(){
    BOOT
    ================================================================ */
 (async function boot(){
-  const db=lsGet(LS.db,null);setPlanes(db&&db.planes?db.planes:DEFAULT_PLANES);setCards(db&&db.cards?db.cards:DEFAULT_CARDS);setLocations(db&&db.locations?db.locations:DEFAULT_LOCATIONS);setItems(db&&db.items?db.items:DEFAULT_ITEMS);setCodenames(db&&db.codenames?db.codenames:DEFAULT_CODENAMES);setCurrencies(db&&db.currencies?db.currencies:DEFAULT_CURRENCIES);
+  const db=lsGet(LS.db,null);setPlanes(db&&db.planes?db.planes:DEFAULT_PLANES);setCards(db&&db.cards?db.cards:DEFAULT_CARDS);setLocations(db&&db.locations?db.locations:DEFAULT_LOCATIONS);setItems(db&&db.items?db.items:DEFAULT_ITEMS);setCodenames(db&&db.codenames?db.codenames:DEFAULT_CODENAMES);setCurrencies(db&&db.currencies?db.currencies:DEFAULT_CURRENCIES);setTargets(db&&db.targets?db.targets:DEFAULT_TARGETS);
   const local=lsGet(LS.save,null);
   if(local&&local.meta?.app===APP){S=migrate(local);recomputeDerived();UI.tab=lsGet(LS.tab,"map")||"map";if(!VIEWS[UI.tab])UI.tab="map"}
-  render();
+  render();intakeRender();
   if(GH.ready()){
     syncState="busy";syncMsg="Syncing…";renderStatus();
     try{await GH.loadDBs();const r=await GH.pullSave(false);if(r==="none"&&S)await GH.pushSave();
