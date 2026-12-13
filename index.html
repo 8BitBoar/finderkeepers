@@ -176,7 +176,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.12.1",MILESTONE="12b";
+const APP="finderkeepers",VERSION="0.12.2",MILESTONE="12b";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -2224,12 +2224,12 @@ function buyRumor(kind){const I=cfg().intel,R={whisper:{cost:I.whisperCost,whisp
   const line=`${R.name} (${R.cost} Intel): the rumor points to ${p.name}${found?", a plane she'd never charted; it's on the map now":""}. ${[R.whispers&&`+${R.whispers}% Whispers`,R.leads&&`+${R.leads}% Leads`].filter(Boolean).join(" and ")} there until ${fmtShort(addDays(S.date,R.days))}.${now}`;
   log(line,"Intel");UI.modal={type:"rumor",line,plane:p.name};commit();render()}
 function scoutPlane(id){const p=S.planes.find(x=>x.id===id);if(!p||!p.discovered)return;if(id===S.location.planeId&&!S.location.travel){toast("She's already here");return}
-  if(!spendIntel(cfg().intel.scoutCost))return;if(!lineHolds(p))rollJobs(id);p.scouted=true;
+  if(!spendIntel(cfg().intel.scoutCost))return;if(!lineHolds(p))rollJobs(id);p.scouted=true;for(const j of p.jobs)j.revealed=true;
   log(`Scouted ${p.name} (${cfg().intel.scoutCost} Intel): ${p.jobs.length?p.jobs.map(j=>locDef(j.locationId)?.name).join(", "):"no jobs"}. They'll be there when she arrives.`,"Intel");commit();render()}
 /** A fresh line on any charted plane, as if she'd been away long enough: Whispers and all. */
 function scoutNewJobs(id){const p=S.planes.find(x=>x.id===id);if(!p||!p.discovered)return;const here=id===S.location.planeId&&!S.location.travel;
   if(S.location.travel?.to===id){toast("Wait until the train arrives");return}
-  if(!spendIntel(cfg().intel.freshCost))return;rollJobs(id);p.leftOn=null;if(!here)p.scouted=true;if(UI.jp?.planeId===id)UI.jp=null;
+  if(!spendIntel(cfg().intel.freshCost))return;rollJobs(id);for(const j of p.jobs)j.revealed=true;p.leftOn=null;if(!here)p.scouted=true;if(UI.jp?.planeId===id)UI.jp=null;
   log(`Scouted new jobs on ${p.name} (${cfg().intel.freshCost} Intel): ${p.jobs.length?p.jobs.map(j=>locDef(j.locationId)?.name).join(", "):"no jobs"}${p.whisperExtra?` (${plural(p.whisperExtra,"extra job")} from Whispers)`:""}.${here?" The line changes now.":" They'll be there when she arrives."}`,"Intel");commit();render()}
 function greasePalms(){const p=cur();if(S.location.travel){toast("Not while the train is under way");return}if(!p.heat){toast("This plane is already Cool");return}
   if(!spendIntel(cfg().intel.greaseCost))return;const b=p.heat;p.heat=Math.max(0,p.heat-cfg().intel.greaseHeat);log(`Greased palms on ${p.name} (${cfg().intel.greaseCost} Intel): Heat ${Math.round(b)} → ${hv(p)}.`,"Intel");commit();render()}
@@ -2244,7 +2244,7 @@ function intelPanel(){const I=cfg().intel,p=cur(),used=(p.jobs||[]).filter(jobUs
    ${(S.rumors||[]).filter(r=>r.until>S.date).length?`<table class="small" style="margin-top:6px">${S.rumors.filter(r=>r.until>S.date).map(r=>`<tr><td>${esc(planeName(r.planeId))}</td><td>${[r.whispers&&`+${r.whispers}% Whispers`,r.leads&&`+${r.leads}% Leads`].filter(Boolean).join(", ")}</td><td>until ${fmtShort(r.until)}</td></tr>`).join("")}</table>`:""}
    <h4 class="small" style="margin:10px 0 4px">Other spends</h4>
    <div class="row" style="gap:6px;flex-wrap:wrap"><select id="scoutPick">${S.planes.filter(x=>x.discovered).map(x=>`<option value="${x.id}" ${x.id===p.id?"selected":""}>${esc(x.name)}${x.id===p.id?" (here)":x.scouted?" (scouted)":""}</option>`).join("")}</select>${btn("scout",I.scoutCost,"Scout a plane")}${btn("freshJobs",I.freshCost,"Scout new jobs")}</div>
-   <p class="tiny muted" style="margin:2px 0 0">Scout a plane shows the jobs waiting on another plane. Scout new jobs rolls a fresh line on any plane, this one included, with Whispers and rumors applied, as if she'd been away long enough.</p>
+   <p class="tiny muted" style="margin:2px 0 0">Scout a plane reveals the jobs waiting on another plane. Scout new jobs rolls a fresh line on any plane, this one included, with Whispers and rumors applied, as if she'd been away long enough; the new jobs come revealed.</p>
    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${btn("grease",I.greaseCost,`Grease palms (−${I.greaseHeat} Heat here)`)}</div>
    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${used.length?`<select id="rushPick">${used.map(j=>`<option value="${j.id}">${esc(jobName(j)==="?"?"Unknown job":jobName(j))} (refills ${fmtShort(j.usedUntil)})</option>`).join("")}</select>${btn("rush",I.rushCost,"Rush the restock")}`:`<span class="tiny muted">Rush the restock (${I.rushCost} Intel): no used jobs on this line.</span>`}</div>
    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${S.guild.muets.length?`<select id="shakePick">${S.guild.muets.map(m=>`<option value="${m.id}">${esc(m.codename)} (${esc(m.traits.join(", "))})</option>`).join("")}</select>${btn("shakeMuet",I.shakeCost,"Shake the tree: reroll traits")}`:""}${btn("shakeLots",I.shakeCost,"Shake the tree: Blind Lots")}</div>
