@@ -1390,7 +1390,7 @@ function copyStatus(id,c){
   if(c.crate)return ["crate",`Sealed Crate · ${c.crate.open}/${c.crate.lockCount||3}`,""];
   if(c.place==="consign")return ["consign","consigned",""];
   if(inSalon(id))return ["salon","in the Salon","ok"];
-  if(c.hot)return ["hot",`${c.heat}% hot`,inSpot(c)?"warn":"bad"];
+  if(c.hot)return ["hot",`${c.heat}% hot${c.appraised?"":" · to appraise"}`,inSpot(c)?"warn":"bad"];
   if(!c.appraised)return ["appraise","to appraise",""];
   if(c.place==="shelf")return c.reservedFor?["reserved",`order #${c.reservedFor}`,"ok"]:["listed","listed",""];
   if(c.place==="flatcar")return ["ready",c.showcase?"on a pedestal":"on a flatcar","ok"];
@@ -1402,7 +1402,8 @@ function stockRows(){
   const u=stockUI(),q=u.q.trim().toLowerCase();
   let rows=Object.entries(S.copies).filter(([id,c])=>c.place!=="pack"&&c.place!=="sold"&&(u.place==="all"||(u.place==="salon"?inSalon(id)&&c.place!=="flatcar"||c.place==="salon":c.place===u.place)));
   if(q)rows=rows.filter(([,c])=>{const d=itemDef(c.itemId);return (c.crate?`sealed crate ${c.crate.tag}`:d.name).toLowerCase().includes(q)||(d.tags||[]).some(t=>t.toLowerCase().includes(q))});
-  if(u.status!=="any")rows=rows.filter(([id,c])=>{const s=copyStatus(id,c)[0];return u.status==="repair"?c.appraised&&!c.crate&&CONDS.indexOf(c.condition)<2:s===u.status});
+  const pred={hot:(id,c)=>c.hot&&!c.crate,appraise:(id,c)=>!c.appraised&&!c.crate,repair:(id,c)=>c.appraised&&!c.crate&&CONDS.indexOf(c.condition)<2};
+  if(u.status!=="any")rows=rows.filter(([id,c])=>pred[u.status]?pred[u.status](id,c):copyStatus(id,c)[0]===u.status);
   const idx=Object.keys(S.copies);
   const cmp={hot:([,a],[,b])=>(b.heat||0)-(a.heat||0)||copyValue(b)-copyValue(a),value:([,a],[,b])=>copyValue(b)-copyValue(a),rarity:([,a],[,b])=>RANK[itemDef(b.itemId).rarity]-RANK[itemDef(a.itemId).rarity]||copyValue(b)-copyValue(a),
     name:([,a],[,b])=>itemDef(a.itemId).name.localeCompare(itemDef(b.itemId).name),newest:([a],[b])=>idx.indexOf(b)-idx.indexOf(a)}[u.sort]||(()=>0);
