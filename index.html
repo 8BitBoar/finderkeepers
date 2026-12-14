@@ -132,6 +132,9 @@ label.f{display:block;font-size:12.5px;color:var(--muted);margin:6px 0 2px}
 .loot.pile{min-height:60px;min-width:220px;max-width:340px;padding:6px;border:1px dashed var(--line);border-radius:4px}
 .loot.duffel{min-height:60px;width:150px;padding:6px;border:1px dashed #5fb3a5;border-radius:4px;background:rgba(63,107,69,.12)}
 .panel.inset{background:rgba(94,22,33,.12)}
+.crewTag{display:inline-block;padding:1px 8px;border-radius:3px;border:1px solid var(--cc);color:var(--ivory);background:color-mix(in srgb,var(--cc) 28%,transparent);font-size:12px;font-weight:bold;letter-spacing:.02em}
+.crewList{display:grid;gap:8px}.crewRow{border:1px solid var(--line);border-radius:6px;padding:8px 12px;background:rgba(32,32,36,.6)}
+.swatch input{display:none}.swatch span{display:inline-block;width:20px;height:20px;border-radius:50%;border:2px solid transparent;cursor:pointer;vertical-align:middle}.swatch input:checked+span{border-color:var(--ivory);box-shadow:0 0 0 2px rgba(0,0,0,.6)}
 .quip{font-family:Consolas,"Courier New",monospace;font-size:13px;color:#8fd4c8;margin:2px 0 8px;letter-spacing:.01em}
 .cxt{border-bottom:1px dotted rgba(214,181,122,.6);cursor:help}
 .cxGrp{margin:16px 0 6px;color:var(--gold);font-size:13px;letter-spacing:.06em;text-transform:uppercase;font-family:Arial,sans-serif}
@@ -201,7 +204,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.15.2",MILESTONE=15;
+const APP="finderkeepers",VERSION="0.16.0",MILESTONE=16;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -520,7 +523,7 @@ function freshState(startDate){
     jobsOut:[],reports:[],marks:[],chests:[],heists:[],casings:[],
     copies:{},catalog:{},blindLots:[],orders:[],consignments:[],
     members:{count:0,cap:10},sellerVisit:null,
-    guild:{slots:1,muets:[],seq:0,history:[]},
+    guild:{slots:1,muets:[],seq:0,history:[],crews:[]},
     salon:{pieces:[],history:[]},
     cash:{pools:{dirty:{},washed:{},dry:{},scanned:{}},bins:{},straps:{},tape:0,machines:{washer:null,dryer:null,uv:null,sorter:null},offers:[],jobs:[],deposits:[],fakes:0,jobN:0},
     train:{cars:OPENING.map(id=>({carId:id,built:true})),building:null,mana:2000,manaCap:2000,flatcars:[]},
@@ -534,7 +537,7 @@ function freshState(startDate){
 /** Fill in anything a newer version added, without touching what's there. */
 function migrate(s){
   const fill=(dst,src)=>{for(const k in src){if(dst[k]===undefined)dst[k]=clone(src[k]);else if(src[k]&&typeof src[k]==="object"&&!Array.isArray(src[k])&&typeof dst[k]==="object")fill(dst[k],src[k])}};
-  s.settings=s.settings||{};fill(s.settings,DEFAULT_SETTINGS);
+  s.settings=s.settings||{};fill(s.settings,DEFAULT_SETTINGS);if(s.guild&&!s.guild.crews)s.guild.crews=[];
   const base=freshState(s.startDate||s.date);delete base.meta;delete base.seed;
   fill(s,base);
   for(const p of PCAT.planes)if(!s.planes.find(x=>x.id===p.id))s.planes.push({id:p.id,name:p.name,discovered:false,permit:null,heat:0,burnedUntil:null,rep:0,repXp:0,returning:0,adQueue:[],jobs:[]});
@@ -1197,7 +1200,7 @@ function makeMuet(role,grade){
   log(`Seb carved and wound ${m.codename}: a ${GRADES[grade].name} ${role} in ${GRADES[grade].marble} marble, level ${m.level}, ${m.traits.join(" and ")}. ${cr(c)} and ${mn} mana${half?" (Brittle: half price)":""}.`,"Guild");
   commit();render();toast(`${m.codename} is wound and ready`)}
 function retireMuet(id){const m=muetBy(id);if(!m||m.status==="out")return;if(!confirm(`Retire ${m.codename}? The marble goes back to the Studio Car; nothing is refunded.`))return;
-  S.guild.muets=S.guild.muets.filter(x=>x!==m);log(`${m.codename} was unwound and retired.`,"Guild");commit();render()}
+  S.guild.muets=S.guild.muets.filter(x=>x!==m);dropFromCrews(m.id);log(`${m.codename} was unwound and retired.`,"Guild");commit();render()}
 function muetXp(m,n){if(!m||!(n>0))return;m.xp+=n;while(m.xp>=xpToNext(m)){m.xp-=xpToNext(m);m.level++;log(`${m.codename} reached level ${m.level}.`,"Guild")}}
 function crackMuet(m,days,from){m.status="cracked";m.upUntil=addDays(from,days)}
 function mendMuet(id){const m=muetBy(id);if(!m||m.status!=="cracked")return;if(!hasCar("atelier")){toast("Mending needs the Atelier");return}
@@ -1241,7 +1244,7 @@ function roomOdds(role,diff,crew,extra=0){
   const br=crew.filter(m=>m.traits.includes("Brittle")).length;if(br)parts.push(["Brittle",-5*br]);if(extra)parts.push(["approach",extra]);
   const raw=parts.reduce((a,[,v])=>a+v,0);return {pct:Math.round(Math.min(95,Math.max(5,raw))),raw,team,parts}}
 function jobOdds(locationId,ids,planeId){const L=locDef(locationId),crew=ids.map(muetBy).filter(Boolean);return {...roomOdds(L.keyRoles?.[0],jobDiff(L,planeId),crew),diff:jobDiff(L,planeId),role:L.keyRoles?.[0]}}
-function sendJob(planeId,jobId,ids){
+function sendJob(planeId,jobId,ids,crewId){
   const p=S.planes.find(x=>x.id===planeId),j=p?.jobs.find(x=>x.id===jobId);if(!j){toast("That job is gone");return}
   const why=jobPlaneWhyNot(p);if(why){toast(why);return}if(jobUsed(j)){toast(`That job refills ${fmtShort(j.usedUntil)}`);return}
   if(!crewsFree()){toast(`All ${plural(SEB.crewSlots(),"crew slot")} are busy tonight. INT adds one every 10 levels.`);return}
@@ -1249,7 +1252,7 @@ function sendJob(planeId,jobId,ids){
   const wasBlind=!j.revealed;
   act(J().planMin,()=>{});j.revealed=true;j.usedUntil=addDays(S.date,J().refillDays);for(const m of crew)m.status="out";
   const o=jobOdds(j.locationId,ids,planeId);S.theftToday[planeId]=true;
-  (S.jobsOut||(S.jobsOut=[])).push({id:`jo${Date.now().toString(36)}${S.rngN}`,planeId,jobId,locationId:j.locationId,muets:ids,sent:S.date,chance:o.pct,blind:wasBlind});
+  (S.jobsOut||(S.jobsOut=[])).push({id:`jo${Date.now().toString(36)}${S.rngN}`,planeId,jobId,locationId:j.locationId,muets:ids,sent:S.date,chance:o.pct,blind:wasBlind,crewId:crewNameFor(crewId,ids)?crewId:null});
   log(`${crew.map(m=>m.codename).join(" and ")} went out on a job${wasBlind?" blind":""}: ${locDef(j.locationId).name}, ${p.name} (${o.pct}%). Back by morning.`,"Jobs");
   UI.jp=null;commit();render();toast(`Sent: ${locDef(j.locationId).name} · ${o.pct}%`)}
 function cancelJob(id){const o=(S.jobsOut||[]).find(x=>x.id===id);if(!o)return;const p=S.planes.find(x=>x.id===o.planeId),j=p?.jobs.find(x=>x.id===o.jobId);
@@ -1298,9 +1301,9 @@ function addMark(planeId,locationId,why){const m={id:`mk${Date.now().toString(36
 function resolveJobs(day,next){
   const L=[];
   for(const o of [...(S.jobsOut||[])]){
-    const crew=o.muets.map(muetBy).filter(Boolean),names=crew.map(m=>m.codename).join(" and ")||"The crew",p=S.planes.find(x=>x.id===o.planeId),Lc=locDef(o.locationId),rank=S.locations[o.locationId]?.rank||1;
+    const crew=o.muets.map(muetBy).filter(Boolean),names=crewNameFor(o.crewId,o.muets)||crew.map(m=>m.codename).join(" and ")||"The crew",p=S.planes.find(x=>x.id===o.planeId),Lc=locDef(o.locationId),rank=S.locations[o.locationId]?.rank||1;
     for(const m of crew){m.status="ready";m.jobs=(m.jobs||0)+1}
-    const ok=rng("job"+o.id)*100<o.chance;
+    const ok=rng("job"+o.id)*100<o.chance;crewRecord(o.crewId,{jobs:1,jobWins:ok?1:0});
     if(ok){
       for(const m of crew){m.wins=(m.wins||0)+1;muetXp(m,G().jobXp)}
       const nT=1+rollCount(leads(o.planeId).total/100,"jobLeads");const targets=[];for(let t=0;t<nT;t++)targets.push(rollTarget(Lc,rank,o.planeId,crew,"jt"+o.id+t));
@@ -1310,7 +1313,7 @@ function resolveJobs(day,next){
       addHeat(o.planeId,jobHeat(J().heat,Lc,crew),`a job at ${Lc.name}`);addXP("INT",J().intXp,"a job");
       let mark=null;if(rng("jobMark")<J().markPct/100)mark=addMark(o.planeId,o.locationId,"job");
       const rows=mainRows(crew),duf=duffelCap();
-      S.reports.push({id:`rp${Date.now().toString(36)}${S.rngN}`,kind:"job",date:next,planeId:o.planeId,locationId:o.locationId,names,muets:o.muets,targets:targets.map(t=>t.name),found,
+      S.reports.push({id:`rp${Date.now().toString(36)}${S.rngN}`,kind:"job",date:next,planeId:o.planeId,locationId:o.locationId,names,crewId:o.crewId||null,muets:o.muets,targets:targets.map(t=>t.name),found,
         bag:{rows,cols:6,placed:[]},bag2:null,duffel:duf?{cap:duf,fids:[]}:null,intel,mark:!!mark});
       const line=`${names} cleaned out ${targets.map(t=>aN(t.name.toLowerCase())).join(" and ")} at ${Lc.name}, ${p.name}: ${plural(found.length,"thing")} to pack. +${intel} Intel.${mark?` They came back with a Mark: ${Lc.name} on ${p.name}.`:""}`;
       L.push(line);log(line,"Jobs");S.guild.history.unshift({date:next,kind:"job",where:`${Lc.name}, ${p.name}`,names,ok:true,got:[]});
@@ -1514,6 +1517,7 @@ function jobPlanner(p){
   const jp=UI.jp;if(!jp||jp.planeId!==p.id)return "";const j=p.jobs.find(x=>x.id===jp.jobId);if(!j){UI.jp=null;return ""}
   const ready=S.guild.muets.filter(muetReady),o=j.revealed&&jp.ids.length?jobOdds(j.locationId,jp.ids,p.id):null,L=locDef(j.locationId);
   return `<div class="panel inset" style="margin-top:10px"><h4 class="serif" style="margin:0 0 6px">Plan: ${j.revealed?esc(L.name):"an unknown job"} <button class="btn small ghost" data-act="closePlan" style="float:right">Close</button></h4>
+   <div class="row" style="gap:6px;align-items:center;margin-bottom:6px"><span class="small">Crew</span>${crewSelect("job",jp.crewId,2,j.revealed?L.keyRoles?.[0]:null)}${jp.ids.length&&!jp.crewId?`<button class="btn small ghost" data-act="crewSaveFrom">Save as crew</button>`:""}</div>
    ${ready.length?`<div class="row" style="flex-wrap:wrap;gap:6px">${ready.map(m=>`<label class="small chip" style="cursor:pointer"><input type="checkbox" data-jcrew="${m.id}" ${jp.ids.includes(m.id)?"checked":""} ${!jp.ids.includes(m.id)&&jp.ids.length>=2?"disabled":""}> ${marbleChip(m.grade)}${esc(m.codename)} · ${esc(m.role)} L${m.level}${m.traits.length?` · <span class="tiny">${m.traits.map(esc).join(", ")}</span>`:""}</label>`).join("")}</div>`:`<p class="empty">No Muets are ready.</p>`}
    <p class="small" style="margin:8px 0">${!jp.ids.length?"Pick 1–2 Muets.":o?`Success <b>${o.pct}%</b> <span class="muted">(${o.parts.map(([n,v])=>`${esc(n)} ${v>=0?"+":""}${r2(v)}`).join(", ")}; team ${o.team} vs difficulty ${o.diff}; clamped 5–95)</span>`:`Blind: the odds show once the job is revealed. Sending a crew reveals it.`}</p>
    <button class="btn" data-act="sendJob" ${!jp.ids.length||!crewsFree()?"disabled":""}>Send them · ${fmtDur(J().planMin)}</button>
@@ -1539,7 +1543,8 @@ function muetsView(){
     ${g.muets.length?`<table>${g.muets.map(m=>`<tr><td>${muetLine(m)}<div class="tiny muted">${m.traits.map(t=>`<span title="${esc(TRAITS[t])}" style="border-bottom:1px dotted">${esc(t)}</span>`).join(", ")} · ${m.xp} / ${xpToNext(m)} XP · ${m.jobs||0} jobs, ${m.wins||0} clean</div></td>
       <td class="small">${m.status==="out"?'<span class="tag warn">out</span>':m.status==="cracked"?`<span class="tag bad">cracked · ${fmtShort(m.upUntil)}</span>`:'<span class="tag ok">ready</span>'}</td>
       <td class="small">${m.status==="cracked"&&hasCar("atelier")?`<button class="btn small" data-act="mendMuet" data-id="${m.id}">Mend · ${cr(Math.max(1,daysBetween(S.date,m.upUntil))*G().mendCost)}</button> `:""}${m.status!=="out"?`<button class="btn small ghost" data-act="retireMuet" data-id="${m.id}">Retire</button>`:""}</td></tr>`).join("")}</table>`:`<p class="empty">No Muets. Carve one.</p>`}
-    <p class="tiny muted">XP: a job ${G().jobXp}, a cleared room ${H().roomXp}, a Complication ${H().compXp}, the Primary ${H().primaryXp}; next level = 50 × the current one. Cracked Muets sit out their days; shattered ones are gone for good${hasCar("atelier")?`, or the Atelier mends them for ${cr(G().mendCost)} a day saved`:"; the Atelier can mend them sooner"}. Each carries her mark at the nape: the fleur-de-lis and skeleton key.</p></div></div>`}
+    <p class="tiny muted">XP: a job ${G().jobXp}, a cleared room ${H().roomXp}, a Complication ${H().compXp}, the Primary ${H().primaryXp}; next level = 50 × the current one. Cracked Muets sit out their days; shattered ones are gone for good${hasCar("atelier")?`, or the Atelier mends them for ${cr(G().mendCost)} a day saved`:"; the Atelier can mend them sooner"}. Each carries her mark at the nape: the fleur-de-lis and skeleton key.</p></div>
+   ${crewsPanel()}</div>`}
 /* ================================================================
    MARKS AND HEISTS (Build Spec §5, milestone 12b)
    A Mark is one Location on one plane with its rooms rolled. Casing
@@ -1601,15 +1606,15 @@ function heistWhyNot(m,ids){if(!hasCar("guild"))return "Heists need the Guild Ca
   const p=S.planes.find(x=>x.id===m.planeId);if(isBurned(p))return `${p.name}'s line is Burned`;if(!crewsFree())return "Every crew slot is busy tonight";
   if(ids.length<2||ids.length>4)return "A heist crew is 2–4 Muets";if(ids.some(id=>!muetReady(muetBy(id)||{})))return "Someone picked isn't ready";
   if((S.casings||[]).some(c=>c.markId===m.id))return "A Muet is casing it tonight";const c=H().supply[locDef(m.locationId).rarity];if(S.money.business<c)return `Needs ${cr(c)} for supplies`;return null}
-function planHeist(markId,ids,approach,bail){
+function planHeist(markId,ids,approach,bail,crewId){
   const m=markBy(markId),why=heistWhyNot(m,ids);if(why){toast(why);return}const L=locDef(m.locationId),cost=H().supply[L.rarity],crew=ids.map(muetBy);
   act(J().planMin,()=>{});money("business",-cost,`Heist supplies: ${L.name}`,"expense");addXP("DEX",5,"planned a heist");
   for(const mu of crew)mu.status="out";S.marks=S.marks.filter(x=>x!==m);
-  const bm=cardVal("secondBag"),duf=duffelCap(),names=crew.map(x=>x.codename).join(", ");
+  const bm=cardVal("secondBag"),duf=duffelCap(),cName=crewNameFor(crewId,ids),names=cName||crew.map(x=>x.codename).join(", ");
   const rep={id:`rh${Date.now().toString(36)}${S.rngN}`,kind:"heist",date:S.date,planeId:m.planeId,locationId:m.locationId,names,muets:ids,targets:[],found:[],
     bag:{rows:mainRows(crew),cols:6,placed:[]},bag2:bm?{rows:2+bm+cardVal("allBags"),cols:4,placed:[]}:null,duffel:duf?{cap:duf,fids:[]}:null,intel:0,mark:false};
   S.reports.push(rep);
-  (S.heists||(S.heists=[])).push({id:`hs${Date.now().toString(36)}${S.rngN}`,mark:m,planeId:m.planeId,locationId:m.locationId,crew:ids,approach,bail,next:0,heatAdded:0,status:"in",blown:false,primary:false,vehicle:null,pendCrack:[],pendShatter:[],repId:rep.id,results:[],started:S.date});
+  (S.heists||(S.heists=[])).push({id:`hs${Date.now().toString(36)}${S.rngN}`,mark:m,planeId:m.planeId,locationId:m.locationId,crew:ids,approach,bail,next:0,heatAdded:0,status:"in",blown:false,primary:false,vehicle:null,pendCrack:[],pendShatter:[],repId:rep.id,results:[],started:S.date,crewId:cName?crewId:null});
   S.theftToday[m.planeId]=true;UI.hp=null;
   log(`${names} went in on ${L.name}, ${planeName(m.planeId)}: ${APPROACH[approach].name}, ${BAIL[bail].toLowerCase()}. ${cr(cost)} in supplies. The first room resolves tonight.`,"Jobs");commit();render();toast(`Heist on: ${L.name}`)}
 function abortHeist(id){const h=heistBy(id);if(!h||h.status!=="in")return;if(!confirm("Call the crew out? They make their getaway tonight with what's in the bags."))return;h.status="getaway";h.called=true;log(`Seb called the crew out of ${locDef(h.locationId).name}.`,"Jobs");commit();render()}
@@ -1661,10 +1666,11 @@ function getawayHome(h,crew,rep,next,label){
   lines.push(...finishReport(rep.id,true));
   for(const mu of crew)if(mu.status==="out")mu.status="ready";
   for(const c of h.pendCrack){const mu=muetBy(c.id);if(mu&&!h.pendShatter.includes(mu.id)){crackMuet(mu,c.days,next);lines.push(`${mu.codename} came home cracked; out until ${fmtShort(mu.upUntil)}.`)}}
-  for(const id of h.pendShatter){const mu=muetBy(id);if(mu){S.guild.muets=S.guild.muets.filter(x=>x!==mu);lines.push(`${mu.codename} was caught and shattered. Seb will feel that one.`);log(`${mu.codename} was caught at ${L.name} and shattered.`,"Guild")}}
+  for(const id of h.pendShatter){const mu=muetBy(id);if(mu){S.guild.muets=S.guild.muets.filter(x=>x!==mu);dropFromCrews(mu.id);lines.push(`${mu.codename} was caught and shattered. Seb will feel that one.`);log(`${mu.codename} was caught at ${L.name} and shattered.`,"Guild")}}
   if(h.primary){const iv=H().primaryIntel[L.rarity]+crew.filter(m=>m.traits.includes("Silver Tongue")).length;S.seb.intel+=iv;addXP("INT",20,"a heist with the Primary");lines.push(`+${iv} Intel for the Primary Target.`);
     if(rng(label+"cp")<G().contractPct/100){grantPack("Contract",`heist at ${L.name}`);lines.push("They came back with a Contract Pack.")}}
   else{addXP("INT",10,"a heist");const st=crew.filter(m=>m.traits.includes("Silver Tongue")).length;if(st){S.seb.intel+=st;lines.push(`+${st} Intel (Silver Tongue).`)}}
+  crewRecord(h.crewId,{heists:1,primaries:h.primary?1:0});
   S.guild.history.unshift({date:next,kind:"heist",where:`${L.name}, ${planeName(h.planeId)}`,names:rep.names,ok:h.primary,blown:h.blown,got:[],rooms:h.results.map(r=>r.res)});
   S.heists=S.heists.filter(x=>x!==h);return lines}
 /** End Day step 4: casings, then each heist's room (or getaway). */
@@ -1702,14 +1708,14 @@ function heistPlanner(m){
   const rows=crew.length?m.rooms.map((r,i)=>{if(!r.revealed)return `<tr><td>${i+1}</td><td colspan="2" class="muted">? (case it or use Inside Man)</td></tr>`;const d=r2(r.diff*heatDiffMul(m.planeId)),o=roomOdds(r.role,d,crew,ap.succ);return `<tr><td>${i+1}${i===m.rooms.length-1?" ★":""}</td><td>${esc(r.role)} · ${d}</td><td><b>${o.pct}%</b></td></tr>`}).join(""):"";
   const why=heistWhyNot(m,hp.ids);
   return `<div class="panel inset" style="margin-top:8px"><h4 class="serif" style="margin:0 0 6px">Plan: ${esc(L.name)} <button class="btn small ghost" data-act="closeHeist" style="float:right">Close</button></h4>
-   <label class="f">Crew (2–4)</label><div class="row" style="flex-wrap:wrap;gap:6px">${ready.map(x=>`<label class="small chip" style="cursor:pointer"><input type="checkbox" data-hcrew="${x.id}" ${hp.ids.includes(x.id)?"checked":""} ${!hp.ids.includes(x.id)&&hp.ids.length>=4?"disabled":""}> ${marbleChip(x.grade)}${esc(x.codename)} · ${esc(x.role)} L${x.level}</label>`).join("")||`<span class="empty">No Muets are ready.</span>`}</div>
+   <label class="f">Crew (2–4)</label><div class="row" style="gap:6px;align-items:center;margin-bottom:6px">${crewSelect("heist",hp.crewId,4,null)}${hp.ids.length&&!hp.crewId?`<button class="btn small ghost" data-act="crewSaveFrom">Save as crew</button>`:""}</div><div class="row" style="flex-wrap:wrap;gap:6px">${ready.map(x=>`<label class="small chip" style="cursor:pointer"><input type="checkbox" data-hcrew="${x.id}" ${hp.ids.includes(x.id)?"checked":""} ${!hp.ids.includes(x.id)&&hp.ids.length>=4?"disabled":""}> ${marbleChip(x.grade)}${esc(x.codename)} · ${esc(x.role)} L${x.level}</label>`).join("")||`<span class="empty">No Muets are ready.</span>`}</div>
    <label class="f">Approach</label><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(APPROACH).map(([k,v])=>`<label class="small chip" style="cursor:pointer"><input type="radio" name="hApp" value="${k}" ${hp.approach===k?"checked":""}> ${v.name} <span class="tiny muted">${v.note}</span></label>`).join("")}</div>
    <label class="f">Bail rule</label><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(BAIL).map(([k,v])=>`<label class="small chip" style="cursor:pointer"><input type="radio" name="hBail" value="${k}" ${hp.bail===k?"checked":""}> ${v}</label>`).join("")}</div>
    ${crew.length?`<table class="small" style="margin-top:8px"><tr><th>Room</th><th>Needs · difficulty</th><th>Odds</th></tr>${rows}</table><p class="tiny muted">Team level ${crew.reduce((a,x)=>a+x.level,0)}. Main bag 6×${mainRows(crew)}${cardVal("secondBag")?`, Bagman's 4×${2+cardVal("secondBag")+cardVal("allBags")}`:""}${duffelCap()?`, duffel ${duffelCap()}`:""}. ★ the Primary room.</p>`:""}
    <div class="row" style="margin-top:8px"><button class="btn" data-act="goHeist" ${why?`disabled title="${esc(why)}"`:""}>Send them in · ${cr(H().supply[L.rarity])} supplies · ${fmtDur(J().planMin)}</button><span class="tiny muted">${why?esc(why):"One room resolves each End Day."}</span></div></div>`}
 function heistPanel(h){
   const L=locDef(h.locationId),rep=repBy(h.repId),crew=h.crew.map(muetBy).filter(Boolean),m=h.mark;
-  return `<div class="panel" style="grid-column:1/-1"><h3>Heist · ${esc(L.name)} <span class="meta">${esc(planeName(h.planeId))} · ${esc(crew.map(x=>x.codename).join(", "))} · ${APPROACH[h.approach].name} · ${esc(BAIL[h.bail])}</span></h3>
+  return `<div class="panel" style="grid-column:1/-1"><h3>Heist · ${esc(L.name)} <span class="meta">${esc(planeName(h.planeId))} · ${crewBy(h.crewId)?crewTag(crewBy(h.crewId))+" ":""}${esc(crew.map(x=>x.codename).join(", "))} · ${APPROACH[h.approach].name} · ${esc(BAIL[h.bail])}</span></h3>
    ${rep&&h.results.length?quipLine(rep,h.results[h.results.length-1]):""}
    <div class="small">${m.rooms.map((r,i)=>{const res=h.results.find(x=>x.room===i+1);return res?`<span class="tag ${res.res==="Clean"?"ok":res.res==="Complication"?"warn":"bad"}" title="${esc(res.names.join(", "))}">${i+1}. ${res.res}${res.bonus?" +bonus":""}</span>`:roomChip(r,i,m)}).join(" ")}
     <span class="tiny muted">· Heat added ${h1(h.heatAdded)}${h.status==="getaway"?` · <b>getaway tonight</b>`:` · room ${h.next+1} tonight`}</span></div>
@@ -2804,6 +2810,56 @@ document.addEventListener("change",ev=>{if(ev.target.dataset&&ev.target.dataset.
   if(ev.target.dataset&&ev.target.dataset.cxin&&(ev.target.type==="checkbox"||ev.target.tagName==="SELECT"))cxOnInput(ev)});
 
 /* ================================================================
+   CREW PRESETS (milestone 16): named lists of Muets, picked in one go
+   for a job or a heist. A preset is only a shortcut: it adds no crew
+   slots, and a Muet can sit in several presets.
+   ================================================================ */
+const CREW_COLORS=[["#B08D57","Antique gold"],["#9b2c3c","Oxblood"],["#2f7a63","Emerald"],["#5fa0b3","Slate blue"],["#8a6bb0","Violet"],["#c76b4a","Copper"],["#cfc3a6","Ivory"]];
+const crewsOf=()=>S.guild.crews||(S.guild.crews=[]);
+const crewBy=id=>id?crewsOf().find(c=>c.id===id):null;
+const crewTag=(c,extra="")=>`<span class="crewTag" style="--cc:${esc(c.color||"#B08D57")}">${esc(c.name)}</span>${extra}`;
+function crewMembers(c){return c.members.map(muetBy).filter(Boolean)}
+/** What keeps a crew from going out whole: "Halberd cracked, Lacquer out". */
+function crewIssue(c){const ms=crewMembers(c);if(!ms.length)return "no members";
+  const bad=ms.filter(m=>!muetReady(m)).map(m=>`${m.codename} ${m.status==="cracked"?"cracked":m.status==="out"?"out":m.status}`);return bad.join(", ")}
+/** The ready members to send: the whole crew for a heist (max 4); for a job, the best 2 for its key role. */
+function crewPick(c,n,role){const ready=crewMembers(c).filter(muetReady);
+  return ready.sort((a,b)=>((b.role===role)-(a.role===role))||b.level-a.level).slice(0,n).map(m=>m.id)}
+function dropFromCrews(id){for(const c of crewsOf())c.members=c.members.filter(x=>x!==id)}
+/** The crew name to show for a run, if a preset went out as picked. */
+function crewNameFor(crewId,ids){const c=crewBy(crewId);return c&&ids.every(id=>c.members.includes(id))?c.name:null}
+function crewRecord(crewId,patch){const c=crewBy(crewId);if(!c)return;const r=c.record||(c.record={jobs:0,jobWins:0,heists:0,primaries:0});for(const [k,v] of Object.entries(patch))r[k]=(r[k]||0)+v}
+function crewSelect(kind,cur,n,role){const cs=crewsOf();if(!cs.length)return `<span class="tiny muted">No crews yet: make one on the Les Muets tab, or tick Muets and save them as one.</span>`;
+  return `<select data-crewpick="${kind}"><option value="">Pick by hand</option>${cs.map(c=>{const iss=crewIssue(c),got=crewPick(c,n,role).length;return `<option value="${esc(c.id)}" ${cur===c.id?"selected":""} ${got?"":"disabled"}>${esc(c.name)} (${crewMembers(c).length})${iss?` · ${esc(iss)}`:""}</option>`}).join("")}</select>`}
+function crewsPanel(){
+  const cs=crewsOf(),ed=UI.crewEd,all=S.guild.muets;
+  const list=cs.length?cs.map(c=>{const ms=crewMembers(c),iss=crewIssue(c),r=c.record||{};
+    return `<div class="crewRow"><div class="row" style="align-items:center;justify-content:space-between">${crewTag(c)}<span class="tiny muted">team level ${ms.reduce((a,m)=>a+m.level,0)} · ${iss?`<span class="tag warn">${esc(iss)}</span>`:'<span class="tag ok">ready</span>'}</span></div>
+     <div class="small" style="margin:4px 0">${ms.map(muetLine).join(" · ")||'<span class="muted">No members left.</span>'}</div>
+     <div class="row" style="justify-content:space-between;align-items:center"><span class="tiny muted">${r.jobs||0} jobs (${r.jobWins||0} clean) · ${r.heists||0} heists · ${r.primaries||0} Primaries taken</span>
+     <span><button class="btn small ghost" data-act="crewEdit" data-id="${esc(c.id)}">Edit</button> <button class="btn small ghost" data-act="crewDel" data-id="${esc(c.id)}">Delete</button></span></div></div>`}).join(""):`<p class="empty">No crews yet. Name one, pick its Muets, and it shows up in the job and heist planners.</p>`;
+  const form=ed?`<div class="panel inset" style="margin-top:10px"><h4 class="serif" style="margin:0 0 6px">${ed.id?"Edit crew":"New crew"}</h4>
+     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input id="crewName" maxlength="40" placeholder="Crew name, like The Night Shift" value="${esc(ed.name)}" style="min-width:240px">
+      ${CREW_COLORS.map(([hex,nm])=>`<label class="swatch" title="${nm}"><input type="radio" name="crewColor" value="${hex}" ${ed.color===hex?"checked":""}><span style="background:${hex}"></span></label>`).join("")}</div>
+     <label class="f">Members (1–4)</label><div class="row" style="flex-wrap:wrap;gap:6px">${all.map(m=>`<label class="small chip" style="cursor:pointer"><input type="checkbox" data-crewmem="${m.id}" ${ed.members.includes(m.id)?"checked":""} ${!ed.members.includes(m.id)&&ed.members.length>=4?"disabled":""}> ${marbleChip(m.grade)}${esc(m.codename)} · ${esc(m.role)} L${m.level}</label>`).join("")||'<span class="muted">No Muets yet.</span>'}</div>
+     <div class="row" style="margin-top:8px;gap:6px"><button class="btn small" data-act="crewSave">Save crew</button><button class="btn small ghost" data-act="crewCancel">Cancel</button></div></div>`
+    :`<button class="btn small" data-act="crewNew" style="margin-top:8px">New crew</button>`;
+  return `<div class="panel" style="grid-column:1/-1"><h3>Crews <span class="meta">${cs.length}</span></h3>
+   <p class="small muted">Named presets for the job and heist planners. A Muet can be in several crews; it still goes on one run at a time, and each run uses a crew slot.</p>
+   <div class="crewList">${list}</div>${form}</div>`}
+function crewSave(){const ed=UI.crewEd;if(!ed)return;const name=(($("#crewName")?.value)||ed.name||"").trim();
+  if(!name){toast("Give the crew a name");return}if(!ed.members.length){toast("Pick at least one Muet");return}
+  if(crewsOf().some(c=>c.id!==ed.id&&c.name.toLowerCase()===name.toLowerCase())){toast("There's already a crew with that name");return}
+  if(ed.id){const c=crewBy(ed.id);Object.assign(c,{name,color:ed.color,members:[...ed.members]});log(`Crew ${name} updated: ${crewMembers(c).map(m=>m.codename).join(", ")}.`,"Guild")}
+  else{const c={id:`cw${Date.now().toString(36)}${S.rngN||0}`,name,color:ed.color,members:[...ed.members],record:{jobs:0,jobWins:0,heists:0,primaries:0}};crewsOf().push(c);log(`New crew: ${name} (${crewMembers(c).map(m=>m.codename).join(", ")}).`,"Guild")}
+  UI.crewEd=null;commit();render()}
+function crewSaveFrom(ids){if(!ids.length){toast("Tick some Muets first");return}const name=(prompt("Name this crew:","")||"").trim();if(!name)return;
+  if(crewsOf().some(c=>c.name.toLowerCase()===name.toLowerCase())){toast("There's already a crew with that name");return}
+  const c={id:`cw${Date.now().toString(36)}${S.rngN||0}`,name,color:CREW_COLORS[crewsOf().length%CREW_COLORS.length][0],members:[...ids],record:{jobs:0,jobWins:0,heists:0,primaries:0}};crewsOf().push(c);
+  if(UI.jp)UI.jp.crewId=c.id;if(UI.hp)UI.hp.crewId=c.id;log(`New crew: ${name} (${crewMembers(c).map(m=>m.codename).join(", ")}).`,"Guild");commit();render();toast(`Saved ${name}`)}
+document.addEventListener("input",ev=>{if(ev.target.id==="crewName"&&UI.crewEd)UI.crewEd.name=ev.target.value});
+
+/* ================================================================
    NEW GAME
    ================================================================ */
 function newGame(startDate){
@@ -3150,7 +3206,7 @@ document.addEventListener("click",async ev=>{
     case "hop":hop(a.dataset.id);break;
     case "planJob":UI.jp={planeId:a.dataset.p,jobId:a.dataset.id,ids:[]};render();break;
     case "closePlan":UI.jp=null;render();break;
-    case "sendJob":if(UI.jp)sendJob(UI.jp.planeId,UI.jp.jobId,UI.jp.ids);break;
+    case "sendJob":if(UI.jp)sendJob(UI.jp.planeId,UI.jp.jobId,UI.jp.ids,UI.jp.crewId);break;
     case "cancelJob":cancelJob(a.dataset.id);break;
     case "revealJob":revealJob(a.dataset.p,a.dataset.id);break;
     case "lineFor":UI.lineFor=a.dataset.id||null;UI.jp=null;render();break;
@@ -3159,7 +3215,13 @@ document.addEventListener("click",async ev=>{
     case "openChest":openChest(a.dataset.id);break;
     case "planHeist":UI.hp={markId:a.dataset.id,ids:[],approach:"smooth",bail:"push"};render();break;
     case "closeHeist":UI.hp=null;render();break;
-    case "goHeist":if(UI.hp)planHeist(UI.hp.markId,UI.hp.ids,UI.hp.approach,UI.hp.bail);break;
+    case "crewNew":UI.crewEd={id:null,name:"",color:CREW_COLORS[crewsOf().length%CREW_COLORS.length][0],members:[]};render();break;
+    case "crewEdit":{const c=crewBy(a.dataset.id);if(c){UI.crewEd={id:c.id,name:c.name,color:c.color,members:[...c.members]};render()}break}
+    case "crewCancel":UI.crewEd=null;render();break;
+    case "crewSave":crewSave();break;
+    case "crewDel":{const c=crewBy(a.dataset.id);if(c&&confirm(`Delete the crew ${c.name}? The Muets stay; only the preset goes.`)){S.guild.crews=crewsOf().filter(x=>x!==c);log(`Crew ${c.name} disbanded.`,"Guild");commit();render()}break}
+    case "crewSaveFrom":crewSaveFrom((UI.jp||UI.hp)?.ids||[]);break;
+    case "goHeist":if(UI.hp)planHeist(UI.hp.markId,UI.hp.ids,UI.hp.approach,UI.hp.bail,UI.hp.crewId);break;
     case "abortHeist":abortHeist(a.dataset.id);break;
     case "muetCase":muetCase(a.dataset.id,$("#case-"+a.dataset.id).value);break;
     case "sebCase":sebCase(a.dataset.id);break;
@@ -3262,8 +3324,14 @@ document.addEventListener("input",ev=>{
   const id=ev.target.id;if(id!=="stockQ"&&id!=="collQ")return;stockUI()[id==="stockQ"?"q":"cq"]=ev.target.value;const pos=ev.target.selectionStart;
   render();const el=$("#"+id);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}});
 document.addEventListener("change",ev=>{
-  if(ev.target.dataset?.jcrew&&UI.jp){const id=ev.target.dataset.jcrew,j=UI.jp;j.ids=ev.target.checked?[...new Set([...j.ids,id])].slice(0,2):j.ids.filter(x=>x!==id);setTimeout(render,0);return}
-  if(ev.target.dataset?.hcrew&&UI.hp){const id=ev.target.dataset.hcrew,h=UI.hp;h.ids=ev.target.checked?[...new Set([...h.ids,id])].slice(0,4):h.ids.filter(x=>x!==id);setTimeout(render,0);return}
+  if(ev.target.dataset?.crewpick!==undefined){const c=crewBy(ev.target.value),k=ev.target.dataset.crewpick;
+    if(k==="job"&&UI.jp){const p=S.planes.find(x=>x.id===UI.jp.planeId),j=p?.jobs.find(x=>x.id===UI.jp.jobId),L=j&&locDef(j.locationId);UI.jp.crewId=c?c.id:null;if(c)UI.jp.ids=crewPick(c,2,j?.revealed?L?.keyRoles?.[0]:null)}
+    if(k==="heist"&&UI.hp){UI.hp.crewId=c?c.id:null;if(c)UI.hp.ids=crewPick(c,4,null)}
+    setTimeout(render,0);return}
+  if(ev.target.dataset?.crewmem&&UI.crewEd){const id=ev.target.dataset.crewmem,e=UI.crewEd;const nm=$("#crewName");if(nm)e.name=nm.value;e.members=ev.target.checked?[...new Set([...e.members,id])].slice(0,4):e.members.filter(x=>x!==id);setTimeout(render,0);return}
+  if(ev.target.name==="crewColor"&&UI.crewEd){const nm=$("#crewName");if(nm)UI.crewEd.name=nm.value;UI.crewEd.color=ev.target.value;setTimeout(render,0);return}
+  if(ev.target.dataset?.jcrew&&UI.jp){const id=ev.target.dataset.jcrew,j=UI.jp;j.crewId=null;j.ids=ev.target.checked?[...new Set([...j.ids,id])].slice(0,2):j.ids.filter(x=>x!==id);setTimeout(render,0);return}
+  if(ev.target.dataset?.hcrew&&UI.hp){const id=ev.target.dataset.hcrew,h=UI.hp;h.crewId=null;h.ids=ev.target.checked?[...new Set([...h.ids,id])].slice(0,4):h.ids.filter(x=>x!==id);setTimeout(render,0);return}
   if(ev.target.name==="hApp"&&UI.hp){UI.hp.approach=ev.target.value;setTimeout(render,0);return}
   if(ev.target.name==="hBail"&&UI.hp){UI.hp.bail=ev.target.value;setTimeout(render,0);return}
   if(ev.target.name==="mkRole"){UI.mk.role=ev.target.value;setTimeout(render,0);return}
