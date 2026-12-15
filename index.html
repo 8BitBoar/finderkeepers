@@ -229,7 +229,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.18.2",MILESTONE=18;
+const APP="finderkeepers",VERSION="0.18.3",MILESTONE=18;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -281,7 +281,7 @@ const CARS=[
  {id:"private",name:"Private Car",cost:60000,days:14,turnsOn:"Her quarters",flavor:true},
  {id:"dining",name:"Salon & Dining",cost:50000,days:10,turnsOn:"Living",flavor:true},
  {id:"observation",name:"Observation",cost:40000,days:10,turnsOn:"Living",flavor:true},
- {id:"library",name:"Library",cost:45000,days:14,turnsOn:"Office and her gaming PC",flavor:true},
+ {id:"library",name:"Library",cost:45000,days:14,turnsOn:"Office and her gaming PC: netruns, the Digital Archive and Archive Expansions"},
  {id:"studio",name:"Studio",cost:25000,days:7,turnsOn:"Her art",flavor:true},
  {id:"conservatory",name:"Conservatory",cost:20000,days:7,turnsOn:"Flavor",flavor:true},
  {id:"sleeper",name:"Guest Sleeper",cost:20000,days:7,turnsOn:"Jeff's room, with a small pool",flavor:true},
