@@ -229,7 +229,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.18.3",MILESTONE=18;
+const APP="finderkeepers",VERSION="0.18.4",MILESTONE=18;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -2590,6 +2590,7 @@ function readCard(raw,mode){
     const tl=lines.find(l=>MTG_TYPE.test(l))||lines[1]||"";out.typeLine=tl;
     if(/\bVehicle\b/i.test(tl)){out.kind="Vehicle";out.why.push("Vehicle subtype → a vehicle")}
     else if(/\bSaga\b/i.test(tl)){out.kind="Item";out.tag="Tome";out.why.push("Saga → an item, Tome")}
+    else if(/\b(Instant|Sorcery)\b/i.test(tl)&&!/\b(Artifact|Land|Creature)\b/i.test(tl)){out.kind="Data Packet";out.tag="Data";out.why.push("Instant or sorcery → a Data Packet")}
     else if(/\bLand\b/i.test(tl)){out.kind="Location";out.why.push("Land → a Location")}
     else if(/\bArtifact\b/i.test(tl)){out.kind="Item";out.why.push("Artifact → an item");
       if(/\bEquipment\b/i.test(tl)){out.tag="Weapon";out.why.push("Equipment → Weapon or Armor")}
