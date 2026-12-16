@@ -229,7 +229,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.18.8",MILESTONE=18;
+const APP="finderkeepers",VERSION="0.18.9",MILESTONE=18;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -849,7 +849,7 @@ function advance(minutes,opt={}){
   let next=Math.floor(S.time/cyc)*cyc+cyc;
   let stopAt=null;
   while(next<=target){if(arriveAt<=next&&S.location.travel){S.time=arriveAt;arrive(arriveAt)}S.time=next;
-    if(S.sellerVisit&&!(S.sellerVisit.round>0)&&S.time>=S.sellerVisit.leaves)sellerLeaves("tired of waiting");
+    if(S.sellerVisit&&!sellerEngaged(S.sellerVisit)&&S.time>=S.sellerVisit.leaves)sellerLeaves("tired of waiting");
     machineTick();if(hasCar("comptoir")){const ev=shopCycle(next);if(opt.stopOnSeller&&ev?.seller){stopAt=next;break}}next+=cyc}
   if(stopAt!=null){if(S.location.travel)S.location.travel.left-=stopAt-start;S.time=stopAt;return stopAt-start}
   if(S.location.travel){if(arriveAt<=target){S.time=arriveAt;arrive(arriveAt)}else S.location.travel.left-=target-start}
@@ -2006,7 +2006,7 @@ function sellerArrives(){
 function dealOutcome(kind,text){shopBits().lastDeal={kind,text,date:S.date,time:S.time};toast(text,4500)}
 function sellerLeaves(why){if(!S.sellerVisit)return;const n=itemDef(S.sellerVisit.itemId).name;log(`The seller with ${n} left${why?` (${why})`:""}.`,"Shop");dealOutcome("left",`No deal: the seller left with the ${n}${why?` (${why})`:""}.`);S.sellerVisit=null}
 function haggleMins(){return Math.max(4,cfg().shop.haggleMin-cardVal("haggleMin"))}
-function appraiseSeller(){const v=S.sellerVisit;if(!v||v.appraised)return;act(appraiseMins(),()=>{});v.appraised=true;if(S.jeffAboard)S.jeffWorkedToday=true;log(`Appraised the seller's ${itemDef(v.itemId).name}: ${v.condition}, worth ${cr(v.value)}.`,"Shop");commit();render()}
+function appraiseSeller(){const v=S.sellerVisit;if(!v||v.appraised)return;v.engaged=true;act(appraiseMins(),()=>{});v.appraised=true;if(S.jeffAboard)S.jeffWorkedToday=true;log(`Appraised the seller's ${itemDef(v.itemId).name}: ${v.condition}, worth ${cr(v.value)}.`,"Shop");commit();render()}
 function floorHint(){const r=S.cards["read-the-room"]?.rank||0,v=S.sellerVisit;if(!r||!v)return null;if(r>=3)return [v.floor,v.floor];return [r2(v.floor*0.9),r2(v.floor*1.1)]}
 function buyFromSeller(price,how){
   const v=S.sellerVisit;if(S.money.business<price){toast(`The Business Treasury has ${cr(S.money.business)}`);return false}
@@ -2023,10 +2023,12 @@ function sellerCounter(v,amount){
   return Math.max(v.floor,Math.ceil(amount+(v.ask-amount)*f));
 }
 /** Haggle rounds: one per starting Patience (3, more with Poker Face). */
+/** Once she appraises the piece or makes an offer, the seller stays until the deal ends. */
+const sellerEngaged=v=>!!(v&&(v.engaged||v.round>0));
 const hagRounds=v=>v.rounds||(3+cardVal("patience"));
 function makeOffer(amount){
   const v=S.sellerVisit;if(!v||v.wantsConsign||v.final)return;amount=r2(amount);if(!(amount>0)){toast("Enter an offer");return}
-  act(haggleMins(),()=>{});v.round++;v.counter=null;
+  v.engaged=true;act(haggleMins(),()=>{});v.round++;v.counter=null;
   if(amount>=v.ask){buyFromSeller(amount,`round ${v.round}`)}
   else if(amount>=v.floor){const p=0.3+0.7*(amount-v.floor)/Math.max(0.01,v.ask-v.floor);
     if(rng("haggle")<p)buyFromSeller(amount,`haggled in round ${v.round}`);
@@ -2186,13 +2188,13 @@ function sellerPanel(){
    <dl class="kv small" style="margin-top:8px"><dt>Value</dt><dd>${v.appraised?`<b>${cr(v.value)}</b> (${v.condition})`:`somewhere around ${cr(v.estimate[0])}–${cr(v.estimate[1])} <button class="btn small ghost" data-act="sAppraise">Appraise · ${fmtDur(appraiseMins())}</button>`}</dd>
     ${v.wantsConsign?`<dt>Wants</dt><dd>Consignment: she sells it and keeps ${cfg().shop.consignCut}%.</dd>`:`<dt>Asking</dt><dd><b>${cr(v.ask)}</b></dd>${fh?`<dt>Floor</dt><dd>${fh[0]===fh[1]?cr(fh[0]):`${cr(fh[0])}–${cr(fh[1])}`} <span class="tiny muted">(Read the Room)</span></dd>`:""}
     <dt>Patience</dt><dd>${"●".repeat(Math.max(0,v.patience))}${"○".repeat(Math.max(0,3+cardVal("patience")-v.patience))} · ${v.final?"final offer":`round ${v.round+1} of ${hagRounds(v)}`}</dd>`}
-    <dt>Waits</dt><dd>${late?`about ${fmtDur(late)} more`:"leaving"}</dd></dl>
+    <dt>Waits</dt><dd>${sellerEngaged(v)?"staying while you deal":late?`about ${fmtDur(late)} more`:"leaving"}</dd></dl>
    ${v.last?`<p class="small" style="color:var(--amber)">${esc(v.last)}</p>`:""}
    ${v.wantsConsign?`<div class="row"><button class="btn small" data-act="consign" ${S.consignments.length>=SEB.consignSlots()?"disabled":""}>Take it on consignment · ${fmtDur(cfg().shop.intakeMin)}</button><button class="btn small ghost" data-act="sDecline">Turn them away</button></div>`
     :v.final?`<div class="row"><button class="btn small" data-act="takeCounter">Take it · ${cr(v.counter)}</button><button class="btn small ghost" data-act="sDecline">Walk away</button></div>`
     :`${v.counter?`<div class="row"><button class="btn small" data-act="takeCounter">Take their counter · ${cr(v.counter)}</button></div>`:""}<div class="row"><input id="offer" type="number" min="1" step="any" value="${Math.round(v.counter?v.counter*0.95:v.ask*0.6)}" style="width:110px"><button class="btn small" data-act="offer">Offer · ${fmtDur(haggleMins())}</button><button class="btn small ghost" data-act="payAsk">Pay the ask</button>
      ${S.cards["natural-20"]?`<button class="btn small ghost" data-act="nat20" ${S.daily?.nat20===S.date?"disabled":""}>Natural 20</button>`:""}<button class="btn small ghost" data-act="sDecline">Turn them away</button></div>
-     <p class="tiny muted">At or above the ask: a deal. Between their floor and the ask: maybe, better the closer you get; if they say no, they counter somewhere between your offer and their ask, and that becomes the new ask. Taking a counter is instant. Below the floor costs a Patience. They haggle for as many rounds as they have Patience to start with (Poker Face adds rounds), and after the last one they make one final offer. Once you've made an offer, they stay until the haggle ends.</p>`}</div>`;
+     <p class="tiny muted">At or above the ask: a deal. Between their floor and the ask: maybe, better the closer you get; if they say no, they counter somewhere between your offer and their ask, and that becomes the new ask. Taking a counter is instant. Below the floor costs a Patience. They haggle for as many rounds as they have Patience to start with (Poker Face adds rounds), and after the last one they make one final offer. Once you've appraised it or made an offer, they stay until the deal ends.</p>`}</div>`;
 }
 function comptoirView(){
   const lots=S.blindLots||[];
