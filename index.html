@@ -229,7 +229,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.18.6",MILESTONE=18;
+const APP="finderkeepers",VERSION="0.18.8",MILESTONE=18;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -287,6 +287,7 @@ const CARS=[
  {id:"sleeper",name:"Guest Sleeper",cost:20000,days:7,turnsOn:"Jeff's room, with a small pool",flavor:true},
  {id:"caboose",name:"Caboose",cost:8000,days:5,turnsOn:"Flavor",flavor:true},
  {id:"server",name:"Server Car (La Mémoire)",cost:15000,days:5,turnsOn:"+5 Digital Archive slots: brass-and-glass server towers in oxblood cabinets, holocrons in display niches",repeat:true},
+ {id:"reservoir",name:"Le Réservoir",cost:10000,days:5,turnsOn:"+2,000 mana tender capacity: an oxblood-and-brass tank car, gold mana glowing through porthole windows",repeat:true},
  {id:"archivexp",name:"Archive Expansion",cost:5000,costStep:2500,days:3,turnsOn:"+1 Digital Archive slot (a Library Car upgrade; +2,500 Cr each time)",repeat:true,upgrade:true,needs:"library"}];
 const CARBY=Object.fromEntries(CARS.map(c=>[c.id,c]));
 const OPENING=["locomotive","comptoir","vault","mail"];
@@ -396,7 +397,7 @@ const DEFAULT_SETTINGS={
  build:{slots:2},
  exchange:{start:80,cap:200,step:5,riseAt80:15,sellPct:2,packetShare:50},
  picks:{startMax:5,startRefill:2,mode:"breach",look:"2077"},
- money:{carsAsExpense:true,manaPrice:0.05,autoBuy:true,autoBuyBelow:200,upkeepBase:5,upkeepPerCar:2,krakoaPct:5,investorPct:15,certificatePrice:500,investorCapPct:150,jeffWage:10},
+ money:{carsAsExpense:true,manaPrice:0.05,reservoirMana:2000,autoBuy:true,autoBuyBelow:200,upkeepBase:5,upkeepPerCar:2,krakoaPct:5,investorPct:15,certificatePrice:500,investorCapPct:150,jeffWage:10},
  storage:{vault:50,hold:30,cachette:4,strongroom:50},
  travel:{hopMana:200,hopMinutes:120,moveMana:50},
  jobs:{lineDays:3,jobsMin:1,jobsMax:3,repWhispers:10,mapRoomWhispers:25,intWhispers:1,insideManLeads:10,sizeOdds:{C:[25,50,20,5,0],U:[15,40,30,13,2],R:[10,25,35,22,8],M:[5,15,30,30,20]},refillDays:3,revealIntel:1,planMin:15,packMin:10,heat:4,failHeat:8,intelMin:1,intelMax:2,markPct:20,markDays:7,crackPct:25,crackDays:2,intXp:3},
@@ -426,7 +427,7 @@ const SETTING_INFO={
  "heat.burnedDays":["Days a Burned line stays closed",""],
  "picks.startMax":["Starting max pick charges",""],
  "picks.startRefill":["Charges refilled each night",""],
- "money.manaPrice":["Mana price (Cr each)","[default]"],
+ "money.manaPrice":["Mana price (Cr each)","[default]"],"money.reservoirMana":["Le Réservoir: tender capacity added per car","[default]"],
  "money.autoBuy":["Auto-buy mana when low","[default]"],
  "money.autoBuyBelow":["Auto-buy when mana is below",""],
  "money.upkeepBase":["Mana upkeep per day",""],
@@ -641,7 +642,7 @@ const SEB={
   consignSlots:()=>3+Math.floor(lvOf("COOL")/5),
   memberCap:()=>10+Math.floor(lvOf("COOL")/10)};
 /** Keep the stored caps in step with her levels (cards add to these from milestone 3). */
-function recomputeDerived(){
+function recomputeDerived(){syncManaCap();
   const c=cfg();S.seb.picks.max=c.picks.startMax+SEB.extraCharges()+cardVal("maxCharges");S.seb.picks.refill=c.picks.startRefill+cardVal("refill");
   S.seb.picks.charges=Math.min(S.seb.picks.charges,S.seb.picks.max);
   S.guild.slots=SEB.crewSlots();S.members.cap=SEB.memberCap()+cardVal("memberCap");
@@ -727,6 +728,8 @@ function classPick(id){
 
 /* ---------------- train helpers ---------------- */
 const builtCount=id=>S.train.cars.filter(c=>c.carId===id&&c.built===true).length;
+/** Tender capacity: 2,000 plus each Le Réservoir. Kept in S.train.manaCap, re-synced on load, at construction and when settings change. */
+function syncManaCap(){const t=S?.train;if(!t)return;t.manaCap=2000+cfg().money.reservoirMana*builtCount("reservoir");t.mana=Math.min(t.mana,t.manaCap)}
 const hasCar=id=>builtCount(id)>0;
 const carCount=()=>S.train.cars.filter(c=>c.built===true&&!CARBY[c.carId]?.upgrade).length;
 const buildsOf=()=>S.train.builds||(S.train.builds=[]);
@@ -909,7 +912,7 @@ function endDay(){
     // 9. Jobs and Marks: used jobs refill on their date; Marks past their expiry vanish
     {const ex=(S.marks||[]).filter(m=>m.expires<=next);if(ex.length){S.marks=S.marks.filter(m=>m.expires>next);sec("Marks",ex.map(m=>`The Mark on ${locDef(m.locationId)?.name||m.locationId}, ${planeName(m.planeId)}, went cold.`))}}
     // 9. Construction
-    {const fin=buildsOf().filter(b=>b.done<=next);if(fin.length){S.train.builds=buildsOf().filter(b=>b.done>next);for(const b of fin){S.train.cars.push({carId:b.carId,built:true});log(`${CARBY[b.carId].name} ${CARBY[b.carId].upgrade?"is finished":"joined L'Express Fantôme"}.`,"Train")}sec("Construction",fin.map(b=>`${CARBY[b.carId].name} is finished${CARBY[b.carId].upgrade?"":" and joins the train"}.`))}}
+    {const fin=buildsOf().filter(b=>b.done<=next);if(fin.length){S.train.builds=buildsOf().filter(b=>b.done>next);for(const b of fin){S.train.cars.push({carId:b.carId,built:true});if(b.carId==="reservoir")syncManaCap();log(`${CARBY[b.carId].name} ${CARBY[b.carId].upgrade?"is finished":"joined L'Express Fantôme"}.`,"Train")}sec("Construction",fin.map(b=>`${CARBY[b.carId].name} is finished${CARBY[b.carId].upgrade?"":" and joins the train"}.`))}}
     {const ex=(S.backdoors||[]).filter(b=>b.expires<=next);if(ex.length){S.backdoors=S.backdoors.filter(b=>b.expires>next);sec("Backdoors",ex.map(b=>`The Backdoor into ${locDef(b.locationId)?.name||b.locationId}, ${planeName(b.planeId)}, closed.`))}}
     // 10. Mana
     {const nm=S.guild.muets.length,up=c.money.upkeepBase+c.money.upkeepPerCar*carCount()+c.guild.upkeep*nm;const t=S.train;t.mana=Math.max(0,t.mana-up);const L=[`Upkeep: ${up} mana (${c.money.upkeepBase} + ${c.money.upkeepPerCar} × ${carCount()} cars${nm?` + ${c.guild.upkeep} × ${plural(nm,"Muet")}`:""}). Tender ${t.mana.toLocaleString()} / ${t.manaCap.toLocaleString()}.`];
@@ -1831,6 +1834,7 @@ function copyStatus(id,c){
   if(!c.appraised)return ["appraise","to appraise",""];
   if(c.place==="shelf")return c.reservedFor?["reserved",`order #${c.reservedFor}`,"ok"]:["listed","listed",""];
   if(c.place==="flatcar")return ["ready",c.showcase?"on a pedestal":"on a flatcar","ok"];
+  if(isPacket(c.itemId)){if(c.exch)return ["packet",`on the Exchange · ${c.exch.pct}%`,"ok"];return ["packet",itemDef(c.itemId).rarity==="M"?"Data Packet · Salon only":"Data Packet · for the Exchange",""]}
   if(c.place==="vault")return ["ready","ready to list","ok"];
   return ["ready","clean","ok"];
 }
@@ -1859,7 +1863,7 @@ function stockDetail(id){
    ${d.flavor&&!c.crate?`<p class="small muted"><i>${esc(d.flavor)}</i></p>`:""}
    ${d.description&&!c.crate?`<p class="small">${esc(d.description)}</p>`:""}
    <dl class="kv small"><dt>Where</dt><dd>${esc(PLACE_NAME[c.place]||c.place)}</dd><dt>Status</dt><dd><span class="tag ${sc}">${esc(st)}</span></dd>
-    ${c.crate?"":`<dt>Condition</dt><dd>${c.appraised?esc(c.condition):"hidden until appraised"}</dd><dt>${c.appraised?"Value":"Estimate"}</dt><dd>${c.appraised?cr(trueValue(c)):`~${cr(baseWithLore(c.itemId))}`}${c.appraised?` · shelf ${cr(shelfPrice(c))}`:""}</dd>`}
+    ${c.crate?"":`<dt>Condition</dt><dd>${c.appraised?esc(c.condition):"hidden until appraised"}</dd><dt>${c.appraised?"Value":"Estimate"}</dt><dd>${c.appraised?cr(trueValue(c)):`~${cr(baseWithLore(c.itemId))}`}${c.appraised?(isPacket(c.itemId)?` · Exchange ${c.exch?c.exch.pct:XC().start}%: ${cr(r2(exchValue(c)*(c.exch?c.exch.pct:XC().start)/100))}`:` · shelf ${cr(shelfPrice(c))}`):""}</dd>`}
     ${c.hot?`<dt>Heat</dt><dd><span class="heatbar"><i style="width:${c.heat}%"></i></span> ${c.heat}% · ${inSpot(c)?"cooling":"waiting"} · clean ~${fmtShort(addDays(S.date,cleanIn(c)))}</dd>`:""}
     <dt>Came from</dt><dd>${esc(c.origin||"?")}${c.from?.price?` · paid ${cr(c.from.price)}`:""}</dd>
     ${e&&!c.crate?(()=>{const b=loreBonus(c.itemId);return `<dt>Lore</dt><dd>${b.lore}${b.lore?` · <b>+${b.pct}%</b> (+${cr(b.cr)} on the base)`:""} <span class="bar" style="display:inline-block;width:60px;vertical-align:middle"><i style="width:${b.xp/b.need*100}%"></i></span> <span class="tiny muted">${b.xp}/${b.need} to Lore ${b.lore+1}: +${b.nextPct}% · ${acquiredCount(e)} acquired</span></dd>`})():""}</dl>
@@ -1877,7 +1881,7 @@ function runBulk(op,to){
   const u=stockUI(),ids=Object.keys(u.sel).filter(id=>u.sel[id]&&S.copies[id]);let done=0,skip=0;
   for(const id of ids){const c=S.copies[id];if(!c){skip++;continue}
     if(op==="appraise"){if(!c.appraised&&!c.crate&&aboard()){appraise(id,true);done++}else skip++}
-    else if(op==="list"){if(c.place==="vault"&&c.appraised&&!c.hot&&!c.crate){listCopy(id,true);done++}else skip++}
+    else if(op==="list"){if(c.place==="vault"&&c.appraised&&!c.hot&&!c.crate&&!isPacket(c.itemId)){listCopy(id,true);done++}else skip++}
     else if(op==="unlist"){if(c.place==="shelf"&&!c.reservedFor){unlistCopy(id,true);done++}else skip++}
     else if(op==="move"){if(STORE[c.place]&&c.place!==to&&placeCount(to)<storeCap(to)&&aboard()){c.place=to;done++}else skip++}}
   if(op==="move"&&done)log(`Moved ${plural(done,"piece")} to ${STORE[to]}.`,"Stock");
@@ -1899,7 +1903,7 @@ function stockViewHtml(){
    <div class="chips">${SPLACES.map(([pl,l])=>placeChip(pl,l)).join("")}</div>
    <div class="row sfilters"><input id="stockQ" placeholder="Search name or tag" value="${esc(u.q)}">
     <select data-sfilter="sort">${[["hot","Hot first"],["value","Value"],["rarity","Rarity"],["name","Name"],["newest","Newest"]].map(([v,l])=>`<option value="${v}" ${u.sort===v?"selected":""}>${l}</option>`).join("")}</select>
-    <select data-sfilter="status">${[["any","Any status"],["hot","Hot"],["appraise","To appraise"],["ready","Ready to list"],["listed","Listed"],["reserved","Reserved for an order"],["repair","Could use repair"]].map(([v,l])=>`<option value="${v}" ${u.status===v?"selected":""}>${l}</option>`).join("")}</select></div>
+    <select data-sfilter="status">${[["any","Any status"],["hot","Hot"],["appraise","To appraise"],["ready","Ready to list"],["packet","Data Packets"],["listed","Listed"],["reserved","Reserved for an order"],["repair","Could use repair"]].map(([v,l])=>`<option value="${v}" ${u.status===v?"selected":""}>${l}</option>`).join("")}</select></div>
    ${bulkBar()}
    <div class="sgrid"><div>${stockListHtml()}
      <p class="tiny muted" style="margin-top:6px">La Cachette and the Hold cool hot goods at ${coolRates().spot}% a day; anywhere else ${coolRates().other}%. Shelf prices use the automatic markup (Common 1.2×, Uncommon 1.35×, Rare 1.5×, Mythic Rare 2×) plus COOL.</p></div>
@@ -2233,7 +2237,8 @@ function stockActions(id,c){
   const b=[];if(c.crate)return "";
   if(!c.appraised)b.push(`<button class="btn small ghost" data-act="appraise" data-id="${id}" ${aboard()?"":"disabled"}>Appraise</button>`);
   if(c.appraised&&CONDS.indexOf(c.condition)<2&&hasCar("atelier"))b.push(`<button class="btn small ghost" data-act="repair" data-id="${id}">Repair</button>`);
-  if(c.place==="vault"&&c.appraised&&!c.hot)b.push(`<button class="btn small" data-act="list" data-id="${id}">List · ${cr(shelfPrice(c))}</button>`);
+  if(isPacket(c.itemId)){if(c.exch)b.push(`<span class="tag ok">on the BICU Data Exchange · ${c.exch.pct}%</span>`);else if(c.place==="vault"&&itemDef(c.itemId).rarity!=="M")b.push(`<button class="btn small" data-act="xList" data-id="${id}">List on the Exchange · ${XC().start}%</button>`)}
+  else if(c.place==="vault"&&c.appraised&&!c.hot)b.push(`<button class="btn small" data-act="list" data-id="${id}">List · ${cr(shelfPrice(c))}</button>`);
   if(salonEligible(c)&&!inSalon(id))b.push(`<button class="btn small ghost" data-act="toSalon" data-id="${id}" ${canSalon(c)?"":"disabled"} title="${esc(salonWhyNot(c)||"Put it up at the next auction")}">To the Salon</button>`);
   if(inSalon(id)&&c.place==="flatcar")b.push(`<span class="tag ok">in the Salon</span>`);
   if(c.place==="flatcar"&&builtCount("showcase"))b.push(c.showcase?`<span class="tag ok">on a pedestal</span> <button class="btn small ghost" data-act="offShowcase" data-id="${id}">Off pedestal</button>`:`<button class="btn small ghost" data-act="toShowcase" data-id="${id}" ${showcaseUsed()>=showcaseCap()?"disabled":""}>To Showcase</button>`);
@@ -3751,7 +3756,7 @@ document.addEventListener("change",ev=>{
   if(ev.target.id==="exDay"){UI.exportDay=ev.target.value;setTimeout(render,0);return}
   const k=ev.target.dataset?.tun;if(k&&S){const old=getPath(S.settings,k);let v=ev.target.type==="checkbox"?ev.target.checked:parseFloat(ev.target.value);
     if(typeof v==="number"&&!isFinite(v)){toast("Enter a number");render();return}
-    setPath(S.settings,k,v);if(k==="clock.shopCycleMinutes")S.shopCycleMinutes=v;log(`Setting changed: ${SETTING_INFO[k][0]}: ${old} → ${v}.`,"System");commit();setTimeout(render,0)}
+    setPath(S.settings,k,v);if(k==="clock.shopCycleMinutes")S.shopCycleMinutes=v;if(k==="money.reservoirMana")syncManaCap();log(`Setting changed: ${SETTING_INFO[k][0]}: ${old} → ${v}.`,"System");commit();setTimeout(render,0)}
 });
 $("#importFile").addEventListener("change",async ev=>{
   const f=ev.target.files[0];ev.target.value="";if(!f)return;
