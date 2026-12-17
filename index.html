@@ -229,7 +229,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.18.10",MILESTONE=18;
+const APP="finderkeepers",VERSION="0.18.11",MILESTONE=18;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -408,7 +408,7 @@ const DEFAULT_SETTINGS={
  intel:{whisperCost:2,leadCost:3,bigCost:6,whisperPct:100,leadPct:100,bigPct:150,rumorDays:5,bigDays:3,undiscoveredPct:10,scoutCost:1,freshCost:3,greaseCost:2,greaseHeat:15,rushCost:2,shakeCost:3,grabBagCost:15},
  cash:{lootPct:12,richPct:35,bundleMin:20,bundleMax:120,fakePct:[5,10],loadMin:10,washCap:500,washMin:90,washManaPer:10,dryCap:500,dryMin:60,uvCap:1000,uvMin:20,sortCap:1000,sortMin:30,strapMin:5,tapeRoll:100,tapePrice:20,bicuFee:10,depositMin:30,depositXp:1,offersPerWeek:2,jobDays:[5,10],commission:[8,15],overage:[10,40],jobXp:3,dirtyLotPct:25,dirtyLot:{price:600,bundles:[4,8],fakePct:[15,25]}},
  salon:{slots:6,bidMin:100,bidMax:160,biddersMin:1,biddersMax:3,saleXp:5,showcaseBid:10,showcaseBidders:1,binPct:175,binPerMember:3,binMax:30},
- shop:{baseDemand:4,sellerPct:33,consignPct:25,consignCut:30,consignReturnDays:14,sellerWaitMin:60,estimatePct:50,sellerRarity:[60,30,9,1],appraiseMin:15,repairMin:45,haggleMin:10,counterPct:[35,70],intakeMin:15,packMin:20,shipping:2,backorderDays:7,backorderMember:14,packDays:3,packDaysMember:5,specialPct:25,specialCap:5,acquisitionFee:30,declineRep:1,listMakesOrderable:true},
+ shop:{baseDemand:4,sellerPct:33,consignPct:25,consignCut:30,consignReturnDays:14,sellerWaitMin:60,sellerHomePct:80,sellerRepPer100:1,sellerFairBonus:1,consignRep:1,lowballRep:1,estimatePct:50,sellerRarity:[60,30,9,1],appraiseMin:15,repairMin:45,haggleMin:10,counterPct:[35,70],intakeMin:15,packMin:20,shipping:2,backorderDays:7,backorderMember:14,packDays:3,packDaysMember:5,specialPct:25,specialCap:5,acquisitionFee:30,declineRep:1,listMakesOrderable:true},
  packs:{size:3,pity:10,odds:{C:60,U:30,R:9,M:1},overflow:{C:1,U:2,R:5,M:10},tierBloodline:true}};
 const SETTING_INFO={
  "clock.wakeTime":["Wake time after End Day (minutes after midnight; 480 = 8:00 AM)","[default]"],
@@ -465,7 +465,7 @@ const SETTING_INFO={
  "heists.roomXp":["Muet XP: cleared room",""],"heists.compXp":["Muet XP: Complication",""],"heists.primaryXp":["Muet XP: Primary taken",""],"guild.warmDiff":["Warm: difficulty + (%)",""],"guild.hotDiff":["Hot: difficulty + (%)",""],
  "shop.baseDemand":["Shop base demand (orders a day)",""],
  "shop.sellerPct":["Chance a seller walks in each Shop Cycle (%)",""],
- "shop.sellerWaitMin":["Minutes a seller waits at the counter","[default]"],
+ "shop.sellerWaitMin":["Minutes a seller waits at the counter","[default]"],"shop.sellerHomePct":["Sellers from the plane the train is on (%); the rest from another discovered plane","[default]"],"shop.sellerRepPer100":["Rep XP on the seller's plane per 100 Cr paid","[default]"],"shop.sellerFairBonus":["Rep XP bonus for paying 90%+ of value","[default]"],"shop.consignRep":["Rep XP for taking a consignment","[default]"],"shop.lowballRep":["Rep XP lost when a lowballed seller walks out","[default]"],
  "shop.estimatePct":["Seller value estimate before appraisal (± %)","[default]"],
  "shop.consignCut":["Her consignment cut (%)",""],
  "shop.shipping":["Shipping per order (Cr)","[default]"],
@@ -898,7 +898,7 @@ function endDay(){
     {const B=runBuyItNow(day);if(B.length)sec("Showcase Garage",B)}
     // 5. Consignments
     {const L=[];for(const k of [...S.consignments]){const c=S.copies[k.copyId];if(!c){S.consignments=S.consignments.filter(x=>x!==k);continue}
-       if(k.sellsOn<=next){const cut=r2(k.price*cfg().shop.consignCut/100);recordSale(cut,`Consignment cut on ${itemDef(c.itemId).name}`,S.location.planeId);addXP("COOL",3,"consignment sale");
+       if(k.sellsOn<=next){const cut=r2(k.price*cfg().shop.consignCut/100);recordSale(cut,`Consignment cut on ${itemDef(c.itemId).name}`,S.location.planeId);{const cp=S.planes.find(x=>x.id===k.planeId);if(cp){cp.repXp=(cp.repXp||0)+k.price/100;repLevelUp(cp)}}addXP("COOL",3,"consignment sale");
          const e=S.catalog[c.itemId];if(e)e.lifetimeSold++;delete S.copies[k.copyId];S.consignments=S.consignments.filter(x=>x!==k);L.push(`${itemDef(c.itemId).name} sold on consignment for ${cr(k.price)}; her ${cfg().shop.consignCut}% is ${cr(cut)}.`)}
        else if(k.returnOn<=next){delete S.copies[k.copyId];S.consignments=S.consignments.filter(x=>x!==k);L.push(`${itemDef(c.itemId).name} didn't sell and went back to its consignor.`)}}
      sec("Consignment",L)}
@@ -1991,6 +1991,12 @@ function listCopy(id,quiet){
 }
 function unlistCopy(id,quiet){const c=S.copies[id];if(!c||c.place!=="shelf")return;if(c.reservedFor){toast("It's reserved for an order");return}if(placeCount("vault")>=vaultCap()){toast("The Vault is full");return}c.place="vault";c.listedOn=null;if(!quiet){commit();render()}}
 /* ---------------- walk-in sellers and haggling ---------------- */
+/** Where a walk-in seller is from: usually the plane the train is on, otherwise another discovered plane. */
+function sellerOrigin(){const here=S.location.planeId,o=S.planes.filter(p=>p.discovered&&p.id!==here);
+  if(!o.length||rng("sellerHome")<cfg().shop.sellerHomePct/100)return here;return o[Math.floor(rng("sellerPlane")*o.length)].id}
+/** Reputation XP on the seller's plane (negative takes XP away, never below 0 or a level). */
+function sellerRep(v,xp,why){const p=S.planes.find(x=>x.id===v?.planeId);if(!p||!xp)return;p.repXp=Math.max(0,(p.repXp||0)+xp);repLevelUp(p);
+  if(xp<0)log(`Word got around ${p.name}: a seller ${why}. ${fmtRep(xp)} Rep XP.`,"Shop")}
 function sellerArrives(){
   const sp=cfg().shop,r=weightedPick({C:sp.sellerRarity[0],U:sp.sellerRarity[1],R:sp.sellerRarity[2],M:sp.sellerRarity[3]},"sellerR");
   const pool=ICAT.items.filter(i=>!i.vehicle&&!i.packet&&!i.retired);const ofR=pool.filter(i=>i.rarity===r);const it=(ofR.length?ofR:pool)[Math.floor(rng("sellerI")*(ofR.length||pool.length))];
@@ -1998,13 +2004,13 @@ function sellerArrives(){
   const askPct=Math.max(0.3,(0.7+rng("ask")*0.3)-cardVal("sellerOpen%")/100),floorPct=Math.max(0.2,(0.4+rng("floor")*0.2)-SEB.pricePct()/100);
   const est=sp.estimatePct/100,lo=r2(value*(1-est*rng("estLo"))),hi=r2(value*(1+est*rng("estHi")));
   S.sellerVisit={id:++shopBits().sellerSeq,itemId:it.id,condition:cond,value,ask:r2(value*askPct),floor:r2(Math.min(value*floorPct,value*askPct)),patience:3+cardVal("patience"),rounds:3+cardVal("patience"),round:0,
-    wantsConsign:rng("consign")<sp.consignPct/100,appraised:false,estimate:[Math.min(lo,value),Math.max(hi,value)],arrived:S.time,leaves:S.time+sp.sellerWaitMin};
+    planeId:sellerOrigin(),wantsConsign:rng("consign")<sp.consignPct/100,appraised:false,estimate:[Math.min(lo,value),Math.max(hi,value)],arrived:S.time,leaves:S.time+sp.sellerWaitMin};
   shopBits().lastDeal=null;
   log(`A seller walked into Le Comptoir with ${it.name} (${RAR[it.rarity]})${S.sellerVisit.wantsConsign?", hoping to consign it":""}.`,"Shop");
   return true;
 }
 function dealOutcome(kind,text){shopBits().lastDeal={kind,text,date:S.date,time:S.time};toast(text,4500)}
-function sellerLeaves(why){if(!S.sellerVisit)return;const n=itemDef(S.sellerVisit.itemId).name;log(`The seller with ${n} left${why?` (${why})`:""}.`,"Shop");dealOutcome("left",`No deal: the seller left with the ${n}${why?` (${why})`:""}.`);S.sellerVisit=null}
+function sellerLeaves(why){if(!S.sellerVisit)return;if(S.sellerVisit.lowballed&&why==="out of patience")sellerRep(S.sellerVisit,-cfg().shop.lowballRep,"walked out after a lowball");const n=itemDef(S.sellerVisit.itemId).name;log(`The seller with ${n} left${why?` (${why})`:""}.`,"Shop");dealOutcome("left",`No deal: the seller left with the ${n}${why?` (${why})`:""}.`);S.sellerVisit=null}
 function haggleMins(){return Math.max(4,cfg().shop.haggleMin-cardVal("haggleMin"))}
 function appraiseSeller(){const v=S.sellerVisit;if(!v||v.appraised)return;v.engaged=true;act(appraiseMins(),()=>{});v.appraised=true;if(S.jeffAboard)S.jeffWorkedToday=true;log(`Appraised the seller's ${itemDef(v.itemId).name}: ${v.condition}, worth ${cr(v.value)}.`,"Shop");commit();render()}
 function floorHint(){const r=S.cards["read-the-room"]?.rank||0,v=S.sellerVisit;if(!r||!v)return null;if(r>=3)return [v.floor,v.floor];return [r2(v.floor*0.9),r2(v.floor*1.1)]}
@@ -2014,6 +2020,7 @@ function buyFromSeller(price,how){
   money("business",-price,`Bought ${itemDef(v.itemId).name} from a walk-in seller`,"expense");
   const id=newCopyId();S.copies[id]={itemId:v.itemId,condition:v.condition,appraised:v.appraised,hot:false,heat:0,origin:"bought",from:{date:S.date,price},place:"vault"};catalogGain(v.itemId);
   const under=Math.max(0,(v.value-price)/v.value);addXP("COOL",2+Math.floor(under*10),"bought from a seller");
+  {const sp=cfg().shop;sellerRep(v,price/100*sp.sellerRepPer100+(price>=v.value*0.9?sp.sellerFairBonus:0),price>=v.value*0.9?"a fair deal":"a deal")}
   log(`Bought ${itemDef(v.itemId).name} for ${cr(price)}${how?` (${how})`:""}: ${Math.round(under*100)}% under its value. Clean, into the Vault.`,"Shop");
   dealOutcome("bought",`Deal: ${itemDef(v.itemId).name} for ${cr(price)}${v.appraised?`, ${Math.round(under*100)}% under its value`:""}. It's in the Vault.`);
   S.sellerVisit=null;return true;
@@ -2036,7 +2043,7 @@ function makeOffer(amount){
       if(v.round>=hagRounds(v)){v.final=true;v.last=`Not for ${cr(amount)}. Final offer: ${cr(k)}, take it or leave it.`}
       else v.last=`Not for ${cr(amount)}. They counter at ${cr(k)}.`;
       log(`Offered ${cr(amount)}; the seller countered at ${cr(k)}.`,"Shop")}}
-  else{v.patience--;v.last=`${cr(amount)}? That's insulting. (−1 Patience) They're still at ${cr(v.ask)}.`;log(`Offered ${cr(amount)}, below what they'll take. Patience ${v.patience}.`,"Shop")}
+  else{v.patience--;v.lowballed=true;v.last=`${cr(amount)}? That's insulting. (−1 Patience) They're still at ${cr(v.ask)}.`;log(`Offered ${cr(amount)}, below what they'll take. Patience ${v.patience}.`,"Shop")}
   if(S.sellerVisit&&!S.sellerVisit.final&&(S.sellerVisit.patience<=0||S.sellerVisit.round>=hagRounds(S.sellerVisit)))sellerLeaves(S.sellerVisit.patience<=0?"out of patience":`no deal after ${hagRounds(S.sellerVisit)} rounds`);
   commit();render();
 }
@@ -2047,7 +2054,7 @@ function consignIntake(){
   const v=S.sellerVisit;if(!v)return;if(S.consignments.length>=SEB.consignSlots()){toast("All consignment slots are full");return}
   act(cfg().shop.intakeMin,()=>{});const id=newCopyId(),sp=cfg().shop;
   S.copies[id]={itemId:v.itemId,condition:v.condition,appraised:true,hot:false,heat:0,origin:"consigned",consignor:`Consignor #${v.id}`,place:"consign"};catalogGain(v.itemId);
-  const days=1+Math.floor(rng("consignDays")*7);S.consignments.push({copyId:id,sellsOn:addDays(S.date,days),returnOn:addDays(S.date,sp.consignReturnDays),price:shelfPrice(S.copies[id])});
+  const days=1+Math.floor(rng("consignDays")*7);S.consignments.push({copyId:id,sellsOn:addDays(S.date,days),returnOn:addDays(S.date,sp.consignReturnDays),price:shelfPrice(S.copies[id]),planeId:v.planeId});sellerRep(v,cfg().shop.consignRep,"took a consignment");
   log(`Took ${itemDef(v.itemId).name} (${v.condition}) on consignment at ${cr(shelfPrice(S.copies[id]))}; she keeps ${sp.consignCut}% when it sells.`,"Shop");
   dealOutcome("consigned",`Took the ${itemDef(v.itemId).name} on consignment.`);
   S.sellerVisit=null;commit();render();
@@ -2188,6 +2195,7 @@ function sellerPanel(){
    <dl class="kv small" style="margin-top:8px"><dt>Value</dt><dd>${v.appraised?`<b>${cr(v.value)}</b> (${v.condition})`:`somewhere around ${cr(v.estimate[0])}–${cr(v.estimate[1])} <button class="btn small ghost" data-act="sAppraise">Appraise · ${fmtDur(appraiseMins())}</button>`}</dd>
     ${v.wantsConsign?`<dt>Wants</dt><dd>Consignment: she sells it and keeps ${cfg().shop.consignCut}%.</dd>`:`<dt>Asking</dt><dd><b>${cr(v.ask)}</b></dd>${fh?`<dt>Floor</dt><dd>${fh[0]===fh[1]?cr(fh[0]):`${cr(fh[0])}–${cr(fh[1])}`} <span class="tiny muted">(Read the Room)</span></dd>`:""}
     <dt>Patience</dt><dd>${"●".repeat(Math.max(0,v.patience))}${"○".repeat(Math.max(0,3+cardVal("patience")-v.patience))} · ${v.final?"final offer":`round ${v.round+1} of ${hagRounds(v)}`}</dd>`}
+    ${v.planeId?(()=>{const sp=S.planes.find(x=>x.id===v.planeId);return sp?`<dt>From</dt><dd>${esc(sp.name)}${sp.id===S.location.planeId?"":` <span class="tiny muted">(visiting)</span>`} <span class="tiny muted">· Rep ${sp.rep||0}</span></dd>`:""})():""}
     <dt>Waits</dt><dd>${sellerEngaged(v)?"staying while you deal":late?`about ${fmtDur(late)} more`:"leaving"}</dd></dl>
    ${v.last?`<p class="small" style="color:var(--amber)">${esc(v.last)}</p>`:""}
    ${v.wantsConsign?`<div class="row"><button class="btn small" data-act="consign" ${S.consignments.length>=SEB.consignSlots()?"disabled":""}>Take it on consignment · ${fmtDur(cfg().shop.intakeMin)}</button><button class="btn small ghost" data-act="sDecline">Turn them away</button></div>`
