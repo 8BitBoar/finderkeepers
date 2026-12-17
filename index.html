@@ -209,6 +209,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
 .sfilters{gap:8px;margin-bottom:8px;flex-wrap:wrap}.sfilters input{flex:1;min-width:160px}
 .bulk{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;border:1px solid var(--gold);border-radius:6px;margin-bottom:8px;background:rgba(176,141,87,.08)}
 .sgrid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);gap:12px;align-items:start}@media(max-width:860px){.sgrid{grid-template-columns:1fr}}
+.ic22{display:inline-flex;width:22px;height:22px;vertical-align:middle;flex:none}.ic22 svg{width:22px;height:22px}
 .slist{border:1px solid var(--line);border-radius:8px;overflow:hidden}.srow{display:grid;grid-template-columns:22px minmax(0,1fr) auto 80px;gap:8px;align-items:center;padding:5px 8px;border-bottom:1px solid var(--line);cursor:pointer}.srow:last-child{border-bottom:0}.srow:hover{background:rgba(255,255,255,.03)}.srow.open{background:rgba(176,141,87,.14)}.srow.sel{background:rgba(176,141,87,.07)}.shead{cursor:default;font-size:12px;color:var(--muted,#9a9488);background:rgba(0,0,0,.15)}.srow .r{text-align:right}.sname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sname svg,.sname .ico{vertical-align:middle}
 .heatbar.mini{width:34px}.sdet{position:sticky;top:8px}.dethead{display:flex;gap:10px;align-items:flex-start;margin-bottom:6px}.dethead>div{flex:1}.dethead .x{position:static}
 .coll{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}.ctile{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;padding:8px 6px;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.18);color:inherit;font:inherit;font-size:12px;cursor:pointer}.ctile b{font-weight:600;font-size:12px}.ctile.open{border-color:var(--gold);background:rgba(176,141,87,.14)}.ctile.unknown{cursor:default;opacity:.55;border-style:dashed}.ctile .q{font-size:26px;line-height:34px;color:var(--gold);font-family:Georgia,serif}
@@ -229,7 +230,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.19.8",MILESTONE=19;
+const APP="finderkeepers",VERSION="0.19.10",MILESTONE=19;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -744,7 +745,7 @@ function classPick(id){
 /* ---------------- train helpers ---------------- */
 const builtCount=id=>S.train.cars.filter(c=>c.carId===id&&c.built===true).length;
 /** Dev: finish every build in progress now (logged). */
-function devBuildNow(){const fin=buildsOf();if(!fin.length)return;S.train.builds=[];
+function devBuildNow(which){const all=buildsOf(),fin=which==="all"||which==null?all:[all[+which]].filter(Boolean);if(!fin.length)return;S.train.builds=all.filter(b=>!fin.includes(b));
   for(const b of fin){S.train.cars.push({carId:b.carId,built:true});log(`${CARBY[b.carId].name} ${CARBY[b.carId].upgrade?"is finished":"joined L'Express Fantôme"} (dev: Build now).`,"Train")}
   syncManaCap();recomputeDerived();toast(`Finished ${plural(fin.length,"build")}`);commit();render()}
 /** Tender capacity: 2,000 plus each Le Réservoir. Kept in S.train.manaCap, re-synced on load, at construction and when settings change. */
@@ -1217,10 +1218,15 @@ function coolGoods(next){
   return L;
 }
 /** Tiny code-drawn icons by tag (no images). */
+/** A small inline item icon (22px), for panels outside the Stock list and bag grids. */
+const icoS=id=>`<span class="ic22">${itemIcon(id)}</span>`;
 function itemIcon(id){if(id==="cash-bundle")return `<svg viewBox="0 0 20 20"><rect x="2" y="6" width="16" height="9" fill="#3f6b45" stroke="#bfe3b5"/><circle cx="10" cy="10.5" r="2.2" fill="none" stroke="#bfe3b5"/><rect x="2" y="9" width="16" height="2.4" fill="#d6b57a" opacity=".85"/></svg>`;
   if(id===CRATE_ID||id==="chest:crate")return `<svg viewBox="0 0 20 20"><rect x="3" y="5" width="14" height="11" fill="#6b4a22" stroke="#d6b57a"/><path d="M3 9h14M10 5v11" stroke="#d6b57a"/></svg>`;
   if(id==="chest:lockbox")return `<svg viewBox="0 0 20 20"><rect x="4" y="7" width="12" height="9" rx="1" fill="#4a4a52" stroke="#d6b57a"/><path d="M7 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="#d6b57a" stroke-width="1.6"/><circle cx="10" cy="11.5" r="1.4" fill="#d6b57a"/></svg>`;
   if(id==="chest:safe")return `<svg viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="1" fill="#33333a" stroke="#cfcfcf"/><circle cx="10" cy="10" r="3.6" fill="none" stroke="#d6b57a" stroke-width="1.6"/><path d="M10 6.4v1.6M10 12v1.6M6.4 10H8M12 10h1.6" stroke="#d6b57a"/></svg>`;
+  {const d=itemDef(id);if(d?.vehicle){const rc={C:"#a9a9a9",U:"#5fb3a5",R:"#d6b57a",M:"#c9584f"}[d.rarity]||"#a9a9a9";
+    const tread=[...Array(12)].map((_,i)=>{const a=i*30*Math.PI/180,x1=10+7.2*Math.cos(a),y1=10+7.2*Math.sin(a),x2=10+8.6*Math.cos(a),y2=10+8.6*Math.sin(a);return `<path d="M${x1.toFixed(2)} ${y1.toFixed(2)}L${x2.toFixed(2)} ${y2.toFixed(2)}" stroke="#4a4a50" stroke-width="1.4"/>`}).join("");
+    return `<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9.3" fill="none" stroke="${rc}" stroke-width="1.2"/><circle cx="10" cy="10" r="7.9" fill="#1c1c20" stroke="#2c2c32" stroke-width="1.4"/>${tread}<circle cx="10" cy="10" r="4.4" fill="#8a8a92" stroke="${rc}" stroke-width=".9"/><circle cx="10" cy="10" r="1.6" fill="#2a2a30"/>${[0,72,144,216,288].map(g=>{const a=g*Math.PI/180;return `<circle cx="${(10+3*Math.cos(a)).toFixed(2)}" cy="${(10+3*Math.sin(a)).toFixed(2)}" r=".55" fill="#2a2a30"/>`}).join("")}</svg>`}}
   const t=itemDef(id)?.tags?.[0]||"Curio",P={Jewelry:'<circle cx="10" cy="11" r="5" fill="none" stroke="#d6b57a" stroke-width="2"/><path d="M8 5l2-3 2 3z" fill="#8fd4c8"/>',Art:'<rect x="3" y="4" width="14" height="12" fill="none" stroke="#d6b57a" stroke-width="2"/><path d="M5 14l4-5 3 3 3-4" stroke="#8fd4c8" fill="none"/>',Antique:'<circle cx="10" cy="10" r="6" fill="none" stroke="#d6b57a" stroke-width="2"/><path d="M10 6v4l3 2" stroke="#d6b57a"/>',Curio:'<path d="M10 3l2 5 5 .5-4 3.5 1.3 5L10 14l-4.3 3 1.3-5-4-3.5 5-.5z" fill="#d6b57a"/>',Arcane:'<path d="M5 16L14 4" stroke="#d6b57a" stroke-width="2"/><circle cx="15" cy="4" r="2.4" fill="#ED93B1"/>',Tome:'<rect x="4" y="3" width="12" height="14" fill="#5E1621" stroke="#d6b57a"/><path d="M7 3v14" stroke="#d6b57a"/>',Tech:'<rect x="4" y="4" width="12" height="12" fill="none" stroke="#8fd4c8" stroke-width="2"/><path d="M8 8h4v4H8z" fill="#8fd4c8"/>',Data:'<rect x="5" y="3" width="10" height="14" rx="1" fill="none" stroke="#8fd4c8" stroke-width="2"/><path d="M8 7h4M8 10h4" stroke="#8fd4c8"/>',Currency:'<circle cx="10" cy="10" r="6" fill="#b08d57" stroke="#e2c48a"/><path d="M10 6v8" stroke="#3a2a14"/>',Weapon:'<path d="M4 16L15 5" stroke="#cfcfcf" stroke-width="2.5"/><path d="M4 12l4 4" stroke="#d6b57a" stroke-width="2"/>',Armor:'<path d="M10 3l6 3v4c0 4-3 6-6 7-3-1-6-3-6-7V6z" fill="none" stroke="#cfcfcf" stroke-width="2"/>',Tools:'<path d="M5 15l7-7M12 4l4 4-3 1-2-2z" stroke="#cfcfcf" stroke-width="2" fill="#cfcfcf"/>',Regalia:'<path d="M3 15V6l4 4 3-6 3 6 4-4v9z" fill="#d6b57a"/>',Luxury:'<path d="M8 3h4v3l2 3v8H6V9l2-3z" fill="#5E1621" stroke="#d6b57a"/>'};
   return `<svg viewBox="0 0 20 20">${P[t]||P.Curio}</svg>`}
 /* ================================================================
@@ -3308,7 +3314,7 @@ function driveVehiclesHome(rep,lines){
 function vehToggle(rid,fid){const rep=repBy(rid),f=rep&&fOf(rep,fid);if(!f||!f.vehicle)return;f.leave=!f.leave;commit();render()}
 function vehPackNote(rep){const veh=rep.found.filter(f=>f.vehicle);if(!veh.length)return "";const free=freeFlatcars(),going=veh.filter(f=>!f.leave).length;
   return `<div class="small" style="margin-top:6px"><b>Vehicles</b> <span class="tiny muted">the crew drives them out; ${plural(Math.max(0,free),"free flatcar")}${going>free?` · <span style="color:var(--amber)">${going-free} won't fit and will be left</span>`:""}</span>
-   ${veh.map(f=>{const d=itemDef(f.itemId);return `<div class="row" style="gap:6px;margin-top:3px">${itemIcon(f.itemId)} ${esc(d.name)} <span class="tag">${RAR[d.rarity]}</span> <span class="tiny muted">~${cr(baseWithLore(f.itemId))} · +${h1(VH().slotHeat*(RAR_HEAT[locDef(rep.locationId)?.rarity]||1))} Heat</span>
+   ${veh.map(f=>{const d=itemDef(f.itemId);return `<div class="row" style="gap:6px;margin-top:3px">${icoS(f.itemId)} ${esc(d.name)} <span class="tag">${RAR[d.rarity]}</span> <span class="tiny muted">~${cr(baseWithLore(f.itemId))} · +${h1(VH().slotHeat*(RAR_HEAT[locDef(rep.locationId)?.rarity]||1))} Heat</span>
     <button class="btn small ${f.leave?"ghost":""}" data-act="vehToggle" data-rid="${rep.id}" data-fid="${f.fid}">${f.leave?"Leaving it · click to drive it home":"Driving it home · click to leave it"}</button></div>`}).join("")}</div>`}
 
 /* ---------------- vehicle contracts ---------------- */
@@ -3355,11 +3361,11 @@ function vehContractsPanel(){const st=vcState(),v=VH();
   return `<div class="panel" style="grid-column:1/-1"><h3>Vehicle contracts <span class="meta">${st.active.length} active · ${st.offers.length} offered</span></h3>
    ${vcEligible()?"":`<p class="small"><span class="tag warn">Needs the Guild Car and a flatcar</span> Clients only call once she has somewhere to put a car.</p>`}
    ${st.active.length?`<h4 class="small">Active</h4><table>${st.active.map(o=>{const d=itemDef(o.vehicleId),has=!!vcCopy(o),m=(S.marks||[]).find(x=>x.contract===o.id),h=(S.heists||[]).find(x=>x.mark?.contract===o.id);
-     return `<tr><td>${itemIcon(o.vehicleId)} <b>${esc(d.name)}</b> <span class="tag">${RAR[d.rarity]}</span><div class="tiny muted">for a client from ${esc(planeName(o.client))} · parked at ${esc(locDef(o.locationId)?.name||"?")}, ${esc(planeName(o.markPlane))}</div></td>
+     return `<tr><td>${icoS(o.vehicleId)} <b>${esc(d.name)}</b> <span class="tag">${RAR[d.rarity]}</span><div class="tiny muted">for a client from ${esc(planeName(o.client))} · parked at ${esc(locDef(o.locationId)?.name||"?")}, ${esc(planeName(o.markPlane))}</div></td>
       <td class="small">due ${fmtShort(o.due)}<div class="tiny muted">${has?"on a flatcar, ready":vcAnyCopy(o)?`on a flatcar · needs ${vcWants(o)}`:h?"heist under way":m?"Mark below":"no Mark left"}</div></td><td>${cr(vcPay(o))}${vcWants(o)?`<div class="tiny muted">wants ${vcWants(o)}</div>`:""}</td>
       <td><button class="btn small" data-act="vcDeliver" data-id="${o.id}" ${has?"":"disabled title=\"Not on her flatcars yet\""}>Deliver</button></td></tr>`}).join("")}</table>`:""}
    <h4 class="small">Offers this week</h4>${st.offers.length?`<table>${st.offers.map(o=>{const d=itemDef(o.vehicleId),L=locDef(o.locationId);
-     return `<tr><td>${itemIcon(o.vehicleId)} <b>${esc(d.name)}</b> <span class="tag">${RAR[d.rarity]}</span><div class="tiny muted">client from ${esc(planeName(o.client))} · parked at ${esc(L?.name||"?")} (${RAR[L?.rarity]||"?"}), ${esc(planeName(o.markPlane))}</div></td>
+     return `<tr><td>${icoS(o.vehicleId)} <b>${esc(d.name)}</b> <span class="tag">${RAR[d.rarity]}</span><div class="tiny muted">client from ${esc(planeName(o.client))} · parked at ${esc(L?.name||"?")} (${RAR[L?.rarity]||"?"}), ${esc(planeName(o.markPlane))}</div></td>
       <td class="small">${plural(o.days,"day")}</td><td>${cr(vcPay(o))} <span class="tiny muted">${vcPct(o)}%</span>${vcWants(o)?`<div class="tiny muted">wants ${vcWants(o)}</div>`:""}</td>
       <td><button class="btn small" data-act="vcAccept" data-id="${o.id}" ${vcEligible()?"":"disabled"}>Accept</button> <button class="btn small ghost" data-act="vcDecline" data-id="${o.id}">Pass</button></td></tr>`}).join("")}</table>`:`<p class="empty">${vcEligible()?"No offers right now. New ones come with the weekly roll.":"No offers yet."}</p>`}
    <p class="tiny muted">A client wants a specific vehicle and knows where it's parked. Accepting gives a Mark there whose Primary is that car, lasting until the deadline; it can be any Location, not only hers. Any copy of the car on her flatcars can be delivered. Pay ${v.payMin}–${v.payMax}% of its value and +${v.rep} Rep XP on the client's plane; a missed deadline costs ${v.missRep} Reputation there.</p></div>`}
@@ -3484,12 +3490,12 @@ function garagePanel(){const g=garage(),built=hasCar("carrosserie"),ready=S.guil
    ${built?"":`<p class="small"><span class="tag warn">Needs La Carrosserie</span> Commission it from the Train tab.</p>`}
    ${built?`<div class="row small" style="gap:8px"><span>Plate sets: <b>${g.plates}</b></span><button class="btn small ghost" data-act="gPlates">Order ${a.platePack} · ${cr(a.platePack*a.platePrice)}</button></div>`:""}
    <h4 class="small">Her cars</h4>${cars.length?`<table>${cars.map(([id,c])=>{const d=itemDef(c.itemId),m=c.mods||{};
-     return `<tr><td>${itemIcon(c.itemId)} <b>${esc(d.name)}</b> <span class="tag">${RAR[d.rarity]}</span><div class="tiny muted">${c.hot?`${c.heat}% hot`:"clean"} · ${esc(c.color||"original paint")}${m.tires?" · new tires":""}${m.plates?" · new plates":""}</div></td>
+     return `<tr><td>${icoS(c.itemId)} <b>${esc(d.name)}</b> <span class="tag">${RAR[d.rarity]}</span><div class="tiny muted">${c.hot?`${c.heat}% hot`:"clean"} · ${esc(c.color||"original paint")}${m.tires?" · new tires":""}${m.plates?" · new plates":""}</div></td>
       <td class="small">${built?svcBtns("c"+id,c.itemId,{copy:id}):""}</td></tr>`}).join("")}</table>`:`<p class="empty">No cars on her flatcars.</p>`}
    ${built?`<h4 class="small">Client commissions</h4>
-   ${g.active.length?`<table>${g.active.map(o=>`<tr><td>${itemIcon(o.vehicleId)} <b>${esc(itemDef(o.vehicleId).name)}</b><div class="tiny muted">client from ${esc(planeName(o.client))} · wants ${garageWants(o)} · due ${fmtShort(o.due)}${Object.keys(o.done||{}).length?` · done: ${Object.keys(o.done).map(k=>SERVICES[k].toLowerCase()).join(", ")}`:""}</div></td><td>${cr(o.fee)}</td>
+   ${g.active.length?`<table>${g.active.map(o=>`<tr><td>${icoS(o.vehicleId)} <b>${esc(itemDef(o.vehicleId).name)}</b><div class="tiny muted">client from ${esc(planeName(o.client))} · wants ${garageWants(o)} · due ${fmtShort(o.due)}${Object.keys(o.done||{}).length?` · done: ${Object.keys(o.done).map(k=>SERVICES[k].toLowerCase()).join(", ")}`:""}</div></td><td>${cr(o.fee)}</td>
      <td class="small">${svcBtns("o"+o.id,o.vehicleId,{comm:o.id,only:Object.fromEntries(Object.keys(o.wants).filter(k=>!o.done?.[k]).map(k=>[k,true]))})}</td></tr>`).join("")}</table>`:""}
-   ${g.offers.length?`<table>${g.offers.map(o=>`<tr><td>${itemIcon(o.vehicleId)} <b>${esc(itemDef(o.vehicleId).name)}</b><div class="tiny muted">client from ${esc(planeName(o.client))} · wants ${garageWants(o)} · ${plural(o.days,"day")}</div></td><td>${cr(o.fee)}</td><td><button class="btn small" data-act="gAccept" data-id="${o.id}">Take it in</button></td></tr>`).join("")}</table>`:(!g.active.length?`<p class="empty">No clients this week.</p>`:"")}`:""}
+   ${g.offers.length?`<table>${g.offers.map(o=>`<tr><td>${icoS(o.vehicleId)} <b>${esc(itemDef(o.vehicleId).name)}</b><div class="tiny muted">client from ${esc(planeName(o.client))} · wants ${garageWants(o)} · ${plural(o.days,"day")}</div></td><td>${cr(o.fee)}</td><td><button class="btn small" data-act="gAccept" data-id="${o.id}">Take it in</button></td></tr>`).join("")}</table>`:(!g.active.length?`<p class="empty">No clients this week.</p>`:"")}`:""}
    <p class="tiny muted">A Muet works one bay per service: respray ${a.resprayHours} h (mana by rarity, in the color picked), tires ${a.tiresHours} h (${a.tiresPct}% of the car's value), plates ${a.platesHours} h (a plate set). It's busy and uses a crew slot until done. Each service takes ${a.heatCut}% off a hot car's Heat; all three clean it at once. Contracts can ask for a color or new tires. Honest clients bring ${a.commMin}–${a.commMax} cars a week: fee, +${a.commRep} Rep XP on their plane.</p></div>`}
 
 /* ================================================================
@@ -3559,7 +3565,7 @@ function buyBlackMarket(){const lot=S.blackMarket;if(!lot)return;const b=BM(),re
   commit();UI.modal={type:"lot",tier:"Black Market",got,lost};render()}
 function blackMarketPanel(){const lot=S.blackMarket,lv=S.bicu?.lv||0,b=BM();if(!lv&&!lot)return "";
   return `<div class="panel"><h3>Black Market <span class="meta">BICU back room · ${bmChance()}% a day</span></h3>
-   ${lot?`<table><tr><td><b>Black Market Lot</b><div class="tiny muted">${lot.items.length} pieces, hot; one is ${itemIcon(lot.items[lot.teaser].itemId)} <b>${esc(itemDef(lot.items[lot.teaser].itemId).name)}</b> <span class="tag">${RAR[itemDef(lot.items[lot.teaser].itemId).rarity]}</span>; the rest unseen</div></td><td>${cr(lot.price)}</td><td><button class="btn small" data-act="buyBM">Buy</button></td></tr></table>
+   ${lot?`<table><tr><td><b>Black Market Lot</b><div class="tiny muted">${lot.items.length} pieces, hot; one is ${icoS(lot.items[lot.teaser].itemId)} <b>${esc(itemDef(lot.items[lot.teaser].itemId).name)}</b> <span class="tag">${RAR[itemDef(lot.items[lot.teaser].itemId).rarity]}</span>; the rest unseen</div></td><td>${cr(lot.price)}</td><td><button class="btn small" data-act="buyBM">Buy</button></td></tr></table>
     <p class="tiny muted">Gone at the next End Day.${freeFlatcars()<=0?" If it holds a vehicle and no flatcar is free, the union keeps it.":""}</p>`:`<p class="empty">Nothing in the back room today.</p>`}
    <p class="tiny muted">With BICU standing, a lot may appear each day: ${b.pctPerLv}% per standing level. ${b.n[0]}–${b.n[1]} pieces at ${b.r.join(" / ")} (C / U / R / M), ${b.vehiclePct}% with a vehicle, priced at about ${b.pricePct}% of what's inside. Everything arrives ${b.heat}% hot. ${bmFakePct()}% chance one piece is a fake (−${b.fakePerLv}% per standing level).</p></div>`}
 
@@ -3824,8 +3830,9 @@ const VIEWS={codex:codexView,netrun:netrunView,
     <button class="btn small ${S.jeffAboard?"on":"ghost"}" data-act="jeff">${S.jeffAboard?"Jeff is aboard — send him home to Krakoa":"Bring Jeff aboard"}</button>
     <p class="tiny muted">Aboard, he halves appraisal time and earns ${cr(cfg().money.jeffWage)} on days he works the counter.</p></div>
    <div class="panel"><h3>Dev tools <span class="meta">for testing</span></h3>
-    <button class="btn small ghost" data-act="devBuildNow" ${buildsOf().length?"":"disabled"}>Build now${buildsOf().length?` (${buildsOf().length} in progress)`:""}</button>
-    <p class="tiny muted">Finishes every car being built or upgraded right away, at no extra cost. For testing; it's logged in the Journal.</p></div>
+    ${buildsOf().length?`<table>${buildsOf().map((b,i)=>`<tr><td>${esc(CARBY[b.carId].name)}</td><td class="small muted">done ${fmtShort(b.done)}</td><td><button class="btn small ghost" data-act="devBuildNow" data-i="${i}">Build now</button></td></tr>`).join("")}</table>
+     ${buildsOf().length>1?`<button class="btn small ghost" data-act="devBuildNow" data-i="all" style="margin-top:6px">Build all now (${buildsOf().length})</button>`:""}`:`<p class="empty">Nothing being built.</p>`}
+    <p class="tiny muted">Finishes a car being built or upgraded right away, at no extra cost. For testing; it's logged in the Journal.</p></div>
    <div class="panel"><h3>Lockpicking</h3>
     <label class="f">Minigame</label><select data-lockset="mode"><option value="breach" ${lockMode()==="breach"?"selected":""}>Breach Protocol (code matrix)</option><option value="classic" ${lockMode()==="classic"?"selected":""}>Classic picks (sweet spot)</option></select>
     <label class="f" style="margin-top:8px">Breach look</label><select data-lockset="look"><option value="2077" ${breachLook()==="2077"?"selected":""}>2077 (yellow-green and cyan on black)</option><option value="seb" ${breachLook()==="seb"?"selected":""}>Seb's colors (gold and ivory on onyx)</option></select>
@@ -3955,7 +3962,7 @@ document.addEventListener("click",async ev=>{
     case "gPlates":buyPlates();break;
     case "gAccept":acceptGarageComm(a.dataset.id);break;
     case "ivIssue":issueCertificates();break;
-    case "devBuildNow":devBuildNow();break;
+    case "devBuildNow":devBuildNow(a.dataset.i);break;
     case "ivAccept":acceptInvestor(a.dataset.id);break;
     case "ivDecline":declineInvestor(a.dataset.id);break;
     case "packHeist":act(cfg().jobs.packMin,()=>{});log("Packed the heist bags.","Jobs");commit();render();toast("Bags packed");break;
