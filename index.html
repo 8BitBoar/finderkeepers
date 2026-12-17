@@ -230,7 +230,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.19.10",MILESTONE=19;
+const APP="finderkeepers",VERSION="0.19.11",MILESTONE=19;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -3445,11 +3445,14 @@ function finishGarageJob(j){const g=garage(),m=muetBy(j.muetId);if(m&&m.status==
       else{c.heat=Math.max(0,r2(c.heat-GA().heatCut));if(c.heat<=0){c.heat=0;c.hot=false}note=` Heat down to ${c.heat}%.`}}
     const line=`La Carrosserie finished the ${nm}: ${SERVICES[j.k].toLowerCase()}${j.color?` (${j.color})`:""}.${note}`;log(line,"Garage");return line}
   const o=g.active.find(x=>x.id===j.commId);if(!o)return null;o.done=o.done||{};o.done[j.k]=j.k==="respray"?j.color:true;
-  if(Object.keys(o.wants).every(k=>o.done[k])){const p=S.planes.find(x=>x.id===o.client);money("business",o.fee,`La Carrosserie: ${itemDef(o.vehicleId).name} for a client from ${planeName(o.client)}`,"revenue");
-    addXP("COOL",GA().commXp,"garage commission");if(p){p.repXp=(p.repXp||0)+GA().commRep;repLevelUp(p)}g.active=g.active.filter(x=>x!==o);
-    const line=`La Carrosserie handed back a client's ${itemDef(o.vehicleId).name}, good as new: ${cr(o.fee)}.`;log(line,"Garage");return line}
+  if(Object.keys(o.wants).every(k=>o.done[k])){o.ready=true;const line=`La Carrosserie finished the client's ${itemDef(o.vehicleId).name}: ready to deliver for ${cr(o.fee)}.`;log(line,"Garage");return line}
   const line=`La Carrosserie: ${SERVICES[j.k].toLowerCase()} done on the client's ${itemDef(o.vehicleId).name}.`;log(line,"Garage");return line}
-function garageTick(){const g=S.garage;if(!g)return [];const now=absNow(),L=[];for(const j of [...g.jobs].sort((a,b)=>a.until-b.until))if(j.until<=now){const l=finishGarageJob(j);if(l)L.push(l)}return L}
+function garageTick(){const g=S.garage;if(!g)return [];const now=absNow(),L=[];for(const j of [...g.jobs].sort((a,b)=>a.until-b.until))if(j.until<=now){const l=finishGarageJob(j);if(l){L.push(l);toast(`🔧 ${l}`,5000)}}return L}
+/** Hand a finished commission back: the fee, Rep on their plane, COOL XP. */
+function deliverGarageComm(id){const g=garage(),o=g.active.find(x=>x.id===id);if(!o||!o.ready)return;const p=S.planes.find(x=>x.id===o.client);
+  money("business",o.fee,`La Carrosserie: ${itemDef(o.vehicleId).name} for a client from ${planeName(o.client)}`,"revenue");addXP("COOL",GA().commXp,"garage commission");
+  if(p){p.repXp=(p.repXp||0)+GA().commRep;repLevelUp(p)}g.active=g.active.filter(x=>x!==o);
+  log(`La Carrosserie handed back a client's ${itemDef(o.vehicleId).name}, good as new: ${cr(o.fee)}. +${GA().commRep} Rep XP on ${planeName(o.client)}.`,"Garage");toast(`Delivered: ${cr(o.fee)}`);commit();render()}
 function buyPlates(){const n=GA().platePack,c=n*GA().platePrice;if(S.money.business<c){toast(`Needs ${cr(c)}`);return}money("business",-c,`${n} plate sets for La Carrosserie`,"expense");garage().plates+=n;commit();render()}
 /* honest commissions */
 function rollGarageComms(){const g=garage(),a=GA();g.offers=[];if(!hasCar("carrosserie"))return [];const vs=ICAT.items.filter(v=>v.vehicle&&!v.retired),pl=S.planes.filter(p=>p.discovered);if(!vs.length||!pl.length)return [];
@@ -3459,11 +3462,13 @@ function rollGarageComms(){const g=garage(),a=GA();g.offers=[];if(!hasCar("carro
     g.offers.push({id:`gc${++g.seq}`,vehicleId:v.id,client:pl[Math.floor(rng("gcP"+i)*pl.length)].id,wants,fee,days:a.commDays})}
   return g.offers}
 function acceptGarageComm(id){const g=garage(),o=g.offers.find(x=>x.id===id);if(!o)return;g.offers=g.offers.filter(x=>x!==o);g.active.push({...o,due:addDays(S.date,o.days),done:{}});
-  log(`A client from ${planeName(o.client)} left their ${itemDef(o.vehicleId).name} at La Carrosserie: ${garageWants(o)}, by ${fmtShort(addDays(S.date,o.days))}, for ${cr(o.fee)}.`,"Garage");commit();render()}
+  log(`A client from ${planeName(o.client)} left ${theirCar(o.vehicleId)} at La Carrosserie: ${garageWants(o)}, by ${fmtShort(addDays(S.date,o.days))}, for ${cr(o.fee)}.`,"Garage");commit();render()}
+/** "their Mistral Runabout", but "The Opal Mariner" as is. */
+const theirCar=id=>{const n=itemDef(id)?.name||id;return /^The /.test(n)?n:`their ${n}`};
 const garageWants=o=>[o.wants.respray&&`a respray in ${o.wants.respray}`,o.wants.tires&&"new tires"].filter(Boolean).join(" and ");
 function garageEndDay(next){const g=S.garage;if(!g)return [];const L=[];
   for(const o of [...g.active]){if(o.due>next||g.jobs.some(j=>j.commId===o.id))continue;const p=S.planes.find(x=>x.id===o.client);if(p)p.repXp=Math.max(0,(p.repXp||0)-GA().commRep);
-    g.active=g.active.filter(x=>x!==o);const l=`A client from ${planeName(o.client)} took back their ${itemDef(o.vehicleId).name} unfinished. −${GA().commRep} Rep XP there.`;L.push(l);log(l,"Garage")}return L}
+    g.active=g.active.filter(x=>x!==o);const l=`A client from ${planeName(o.client)} took back ${theirCar(o.vehicleId)} ${o.ready?"(finished, but never delivered)":"unfinished"}. −${GA().commRep} Rep XP there.`;L.push(l);log(l,"Garage")}return L}
 /* ---------------- BICU standing ---------------- */
 const BICU_TITLES=["Walk-in","Depositor","Account Holder","Valued Client","Trusted Partner","Inner Circle"];
 const bicu=()=>S.bicu||(S.bicu={lv:0,xp:0});
@@ -3494,9 +3499,9 @@ function garagePanel(){const g=garage(),built=hasCar("carrosserie"),ready=S.guil
       <td class="small">${built?svcBtns("c"+id,c.itemId,{copy:id}):""}</td></tr>`}).join("")}</table>`:`<p class="empty">No cars on her flatcars.</p>`}
    ${built?`<h4 class="small">Client commissions</h4>
    ${g.active.length?`<table>${g.active.map(o=>`<tr><td>${icoS(o.vehicleId)} <b>${esc(itemDef(o.vehicleId).name)}</b><div class="tiny muted">client from ${esc(planeName(o.client))} · wants ${garageWants(o)} · due ${fmtShort(o.due)}${Object.keys(o.done||{}).length?` · done: ${Object.keys(o.done).map(k=>SERVICES[k].toLowerCase()).join(", ")}`:""}</div></td><td>${cr(o.fee)}</td>
-     <td class="small">${svcBtns("o"+o.id,o.vehicleId,{comm:o.id,only:Object.fromEntries(Object.keys(o.wants).filter(k=>!o.done?.[k]).map(k=>[k,true]))})}</td></tr>`).join("")}</table>`:""}
+     <td class="small">${o.ready?`<span class="tag ok">ready</span> <button class="btn small" data-act="gDeliver" data-id="${o.id}">Deliver · ${cr(o.fee)}</button>`:svcBtns("o"+o.id,o.vehicleId,{comm:o.id,only:Object.fromEntries(Object.keys(o.wants).filter(k=>!o.done?.[k]).map(k=>[k,true]))})}</td></tr>`).join("")}</table>`:""}
    ${g.offers.length?`<table>${g.offers.map(o=>`<tr><td>${icoS(o.vehicleId)} <b>${esc(itemDef(o.vehicleId).name)}</b><div class="tiny muted">client from ${esc(planeName(o.client))} · wants ${garageWants(o)} · ${plural(o.days,"day")}</div></td><td>${cr(o.fee)}</td><td><button class="btn small" data-act="gAccept" data-id="${o.id}">Take it in</button></td></tr>`).join("")}</table>`:(!g.active.length?`<p class="empty">No clients this week.</p>`:"")}`:""}
-   <p class="tiny muted">A Muet works one bay per service: respray ${a.resprayHours} h (mana by rarity, in the color picked), tires ${a.tiresHours} h (${a.tiresPct}% of the car's value), plates ${a.platesHours} h (a plate set). It's busy and uses a crew slot until done. Each service takes ${a.heatCut}% off a hot car's Heat; all three clean it at once. Contracts can ask for a color or new tires. Honest clients bring ${a.commMin}–${a.commMax} cars a week: fee, +${a.commRep} Rep XP on their plane.</p></div>`}
+   <p class="tiny muted">A Muet works one bay per service: respray ${a.resprayHours} h (mana by rarity, in the color picked), tires ${a.tiresHours} h (${a.tiresPct}% of the car's value), plates ${a.platesHours} h (a plate set). It's busy and uses a crew slot until done. Each service takes ${a.heatCut}% off a hot car's Heat; all three clean it at once. Contracts can ask for a color or new tires. Honest clients bring ${a.commMin}–${a.commMax} cars a week: when the work is done, Deliver it by the due date for the fee and +${a.commRep} Rep XP on their plane.</p></div>`}
 
 /* ================================================================
    INVESTORS (milestone 19d): authorized certificates and investors who come to her.
@@ -3961,6 +3966,7 @@ document.addEventListener("click",async ev=>{
     case "gStart":{const key=a.dataset.key,mu=document.querySelector(`[data-gmuet="${key}"]`)?.value,col=document.querySelector(`[data-gcolor="${key}"]`)?.value;startGarage(a.dataset.k,{copyId:a.dataset.copy||null,commId:a.dataset.comm||null,color:a.dataset.k==="respray"?col:null,muetId:mu});break}
     case "gPlates":buyPlates();break;
     case "gAccept":acceptGarageComm(a.dataset.id);break;
+    case "gDeliver":deliverGarageComm(a.dataset.id);break;
     case "ivIssue":issueCertificates();break;
     case "devBuildNow":devBuildNow(a.dataset.i);break;
     case "ivAccept":acceptInvestor(a.dataset.id);break;
