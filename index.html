@@ -229,7 +229,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.18.11",MILESTONE=18;
+const APP="finderkeepers",VERSION="0.18.12",MILESTONE=18;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -1977,6 +1977,10 @@ function appraise(id,quiet){
   const m=act(appraiseMins(),()=>{});c.appraised=true;if(S.jeffAboard)S.jeffWorkedToday=true;
   log(`Appraised ${itemDef(c.itemId).name}${S.jeffAboard?" (Jeff sniffed it and turned it over in his paws)":""}: ${c.condition}, worth ${cr(trueValue(c))} (${fmtDur(m)}).`,"Shop");if(!quiet){commit();render()}
 }
+/** The Repair button, showing its time (with late hours), cost and what it gains. */
+function repairBtn(id,c){const i=CONDS.indexOf(c.condition),nx=CONDS[i+1],m=isLate()?Math.round(cfg().shop.repairMin*cfg().clock.lateMult):cfg().shop.repairMin;
+  const gain=r2(trueValue({...c,condition:nx})-trueValue(c));
+  return `<button class="btn small ghost" data-act="repair" data-id="${id}" title="The Atelier raises it one condition step, as far as Fine. No Credit cost; COOL XP 3.">Repair · ${fmtDur(m)}${isLate()?" (late)":""} · free → ${nx}${gain>0?` (+${cr(gain)})`:""}</button>`}
 function repair(id){
   const c=S.copies[id];if(!c||!c.appraised)return;if(!hasCar("atelier")){toast("Repairs need the Atelier");return}if(!aboard()){toast("She needs to be aboard");return}
   const i=CONDS.indexOf(c.condition);if(i>=2){toast("Repairs only go as far as Fine");return}
@@ -2246,7 +2250,7 @@ function adsPanel(){
 function stockActions(id,c){
   const b=[];if(c.crate)return "";
   if(!c.appraised)b.push(`<button class="btn small ghost" data-act="appraise" data-id="${id}" ${aboard()?"":"disabled"}>Appraise</button>`);
-  if(c.appraised&&CONDS.indexOf(c.condition)<2&&hasCar("atelier"))b.push(`<button class="btn small ghost" data-act="repair" data-id="${id}">Repair</button>`);
+  if(c.appraised&&CONDS.indexOf(c.condition)<2&&hasCar("atelier"))b.push(repairBtn(id,c));
   if(isPacket(c.itemId)){if(c.exch)b.push(`<span class="tag ok">on the BICU Data Exchange · ${c.exch.pct}%</span>`);else if(c.place==="vault"&&itemDef(c.itemId).rarity!=="M")b.push(`<button class="btn small" data-act="xList" data-id="${id}">List on the Exchange · ${XC().start}%</button>`)}
   else if(c.place==="vault"&&c.appraised&&!c.hot)b.push(`<button class="btn small" data-act="list" data-id="${id}">List · ${cr(shelfPrice(c))}</button>`);
   if(salonEligible(c)&&!inSalon(id))b.push(`<button class="btn small ghost" data-act="toSalon" data-id="${id}" ${canSalon(c)?"":"disabled"} title="${esc(salonWhyNot(c)||"Put it up at the next auction")}">To the Salon</button>`);
