@@ -229,7 +229,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.19.7",MILESTONE=19;
+const APP="finderkeepers",VERSION="0.19.8",MILESTONE=19;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -743,6 +743,10 @@ function classPick(id){
 
 /* ---------------- train helpers ---------------- */
 const builtCount=id=>S.train.cars.filter(c=>c.carId===id&&c.built===true).length;
+/** Dev: finish every build in progress now (logged). */
+function devBuildNow(){const fin=buildsOf();if(!fin.length)return;S.train.builds=[];
+  for(const b of fin){S.train.cars.push({carId:b.carId,built:true});log(`${CARBY[b.carId].name} ${CARBY[b.carId].upgrade?"is finished":"joined L'Express Fantôme"} (dev: Build now).`,"Train")}
+  syncManaCap();recomputeDerived();toast(`Finished ${plural(fin.length,"build")}`);commit();render()}
 /** Tender capacity: 2,000 plus each Le Réservoir. Kept in S.train.manaCap, re-synced on load, at construction and when settings change. */
 function syncManaCap(){const t=S?.train;if(!t)return;t.manaCap=2000+cfg().money.reservoirMana*builtCount("reservoir");t.mana=Math.min(t.mana,t.manaCap)}
 const hasCar=id=>builtCount(id)>0;
@@ -3819,6 +3823,9 @@ const VIEWS={codex:codexView,netrun:netrunView,
     <label class="f" style="margin-top:10px">Jeff</label>
     <button class="btn small ${S.jeffAboard?"on":"ghost"}" data-act="jeff">${S.jeffAboard?"Jeff is aboard — send him home to Krakoa":"Bring Jeff aboard"}</button>
     <p class="tiny muted">Aboard, he halves appraisal time and earns ${cr(cfg().money.jeffWage)} on days he works the counter.</p></div>
+   <div class="panel"><h3>Dev tools <span class="meta">for testing</span></h3>
+    <button class="btn small ghost" data-act="devBuildNow" ${buildsOf().length?"":"disabled"}>Build now${buildsOf().length?` (${buildsOf().length} in progress)`:""}</button>
+    <p class="tiny muted">Finishes every car being built or upgraded right away, at no extra cost. For testing; it's logged in the Journal.</p></div>
    <div class="panel"><h3>Lockpicking</h3>
     <label class="f">Minigame</label><select data-lockset="mode"><option value="breach" ${lockMode()==="breach"?"selected":""}>Breach Protocol (code matrix)</option><option value="classic" ${lockMode()==="classic"?"selected":""}>Classic picks (sweet spot)</option></select>
     <label class="f" style="margin-top:8px">Breach look</label><select data-lockset="look"><option value="2077" ${breachLook()==="2077"?"selected":""}>2077 (yellow-green and cyan on black)</option><option value="seb" ${breachLook()==="seb"?"selected":""}>Seb's colors (gold and ivory on onyx)</option></select>
@@ -3948,6 +3955,7 @@ document.addEventListener("click",async ev=>{
     case "gPlates":buyPlates();break;
     case "gAccept":acceptGarageComm(a.dataset.id);break;
     case "ivIssue":issueCertificates();break;
+    case "devBuildNow":devBuildNow();break;
     case "ivAccept":acceptInvestor(a.dataset.id);break;
     case "ivDecline":declineInvestor(a.dataset.id);break;
     case "packHeist":act(cfg().jobs.packMin,()=>{});log("Packed the heist bags.","Jobs");commit();render();toast("Bags packed");break;
