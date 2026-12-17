@@ -230,7 +230,7 @@ footer{max-width:1180px;margin:20px auto;padding:0 14px;font-size:12px;color:var
    FinderKeepers — Seb's tool. Milestone 1: the shell.
    Rules: Thief Seb — Dump Doc. Order and defaults: FinderKeepers Tool — Build Spec.
    ================================================================ */
-const APP="finderkeepers",VERSION="0.19.11",MILESTONE=19;
+const APP="finderkeepers",VERSION="0.19.12",MILESTONE=19;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -406,6 +406,7 @@ const DEFAULT_SETTINGS={
  loot:{coolSpot:25,coolOther:10,chestPct:15,lightFingers:10,fastHands:25,chestKinds:{lockbox:60,safe:30,crate:10},lootRarity:{C:[70,25,5,0],U:[50,35,13,2],R:[30,40,25,5],M:[15,35,35,15]},condition:{Damaged:15,Worn:35,Fine:40,Pristine:10}},
  permits:{autoRenew:false},
  vehicles:{locStepPct:35,colorPct:50,tiresPct:40,wantBonus:10,slotHeat:5,contractsMin:1,contractsMax:2,dueMin:10,dueMax:14,payMin:130,payMax:170,rep:2,missRep:1,xp:5,rarityOdds:[45,35,15,5]},
+ save:{archiveKB:700,keepDays:60},
  blackMarket:{pctPerLv:5,n:[4,6],r:[5,30,45,20],pricePct:60,heat:60,vehiclePct:10,fakeBase:15,fakePerLv:3},
  investors:{rollEvery:1,certBase:400,certPer10Lv:25,issueCost:5000,issueCerts:50,offerPctPerRep:2,minCerts:10,maxCerts:60,offerDays:7},
  garage:{resprayHours:4,tiresHours:2,platesHours:1,resprayMana:{C:50,U:100,R:200,M:400},tiresPct:2,platePrice:25,platePack:5,heatCut:20,muetXp:2,commMin:1,commMax:2,commDays:7,resprayFeePct:5,tiresFeePct:4,commRep:1,commXp:3},
@@ -468,6 +469,7 @@ const SETTING_INFO={
  "heists.keyRolePct":["Rooms that take a key role (%)","[default]"],"heists.compPct":["Failed rooms that are Complications (%)","[default]"],"heists.bonusPct":["Bonus find chance on a Clean room (%)","[default]"],"heists.bonusRole":["Bonus with a Ghost or Lookout aboard (+%)","[default]"],
  "heists.crackMin":["Cracked days, least","[default]"],"heists.crackMax":["Cracked days, most","[default]"],"heists.blownCrack":["Blown: chance each Muet is cracked (%)","[default]"],"heists.blownShatter":["Blown: chance each Muet is shattered (%)","[default]"],
  "heists.getaway":["Getaway odds (%)","[default]"],"heists.getawayLookout":["Getaway with a Lookout (+%)","[default]"],"heists.getawayBlown":["Getaway after a Blown room (−%)","[default]"],"heists.messyHeat":["Messy getaway Heat",""],"heists.messyCrack":["Messy getaway: chance one Muet is cracked (%)","[default]"],
+ "save.archiveKB":["Archive old journal when the save passes (KB)","[default]"],"save.keepDays":["Days of journal and day reports kept in the save",""],
  "blackMarket.pctPerLv":["Black Market lot chance a day per BICU standing level (%)","[default]"],"blackMarket.n.0":["Black Market lot, fewest pieces",""],"blackMarket.n.1":["Black Market lot, most pieces",""],"blackMarket.r.0":["Black Market rarity: Common (weight)",""],"blackMarket.r.1":["Black Market rarity: Uncommon (weight)",""],"blackMarket.r.2":["Black Market rarity: Rare (weight)",""],"blackMarket.r.3":["Black Market rarity: Mythic Rare (weight)",""],"blackMarket.pricePct":["Black Market price (% of what's inside)","[default]"],"blackMarket.heat":["Black Market goods arrive this hot (%)","[default]"],"blackMarket.vehiclePct":["Black Market lot includes a vehicle (%)","[default]"],"blackMarket.fakeBase":["Black Market fake chance at standing 0 (%)","[default]"],"blackMarket.fakePerLv":["Fake chance off per standing level (%)",""],
  "investors.rollEvery":["Days between investor rolls (1 = daily, 7 = weekly)","[default]"],"investors.certBase":["Certificates authorized to start","[default]"],"investors.certPer10Lv":["More certificates per 10 Combined levels","[default]"],"investors.issueCost":["Krakoa issuance fee (Cr)","[default]"],"investors.issueCerts":["Certificates per issue","[default]"],"investors.offerPctPerRep":["Weekly investor chance per Reputation level on a permitted plane (%)","[default]"],"investors.minCerts":["Investor offer, fewest certificates",""],"investors.maxCerts":["Investor offer, most certificates",""],"investors.offerDays":["Days an investor offer waits",""],
  "garage.resprayHours":["Respray time (hours)","[default]"],"garage.tiresHours":["New tires time (hours)","[default]"],"garage.platesHours":["New plates time (hours)","[default]"],"garage.resprayMana.C":["Respray mana: Common car",""],"garage.resprayMana.U":["Respray mana: Uncommon car",""],"garage.resprayMana.R":["Respray mana: Rare car",""],"garage.resprayMana.M":["Respray mana: Mythic Rare car",""],"garage.tiresPct":["Tires cost (% of the car's value)","[default]"],"garage.platePrice":["Plate set price (Cr)","[default]"],"garage.platePack":["Plate sets per order",""],"garage.heatCut":["Heat off a hot car per service (%)","[default]"],"garage.commMin":["Garage commissions a week, fewest","[default]"],"garage.commMax":["Garage commissions a week, most","[default]"],"garage.commDays":["Days to finish a commission",""],"garage.resprayFeePct":["Commission fee: respray (% of the car's value)","[default]"],"garage.tiresFeePct":["Commission fee: tires (% of the car's value)","[default]"],"garage.commRep":["Rep XP for a finished commission",""],
@@ -1040,6 +1042,18 @@ function saveLocal(dirty){if(!S)return;lsSet(LS.save,S);if(dirty){lsSet(LS.dirty
 function commit(reason){S.meta.savedAt=Date.now();saveLocal(true);if(reason==="endday"&&GH.ready()&&GH.mode()!=="manual")GH.pushSave()}
 const b64enc=s=>{const b=new TextEncoder().encode(s);let bin="";for(let i=0;i<b.length;i+=0x8000)bin+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(bin)};
 const b64dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,"")),c=>c.charCodeAt(0)));
+const fmtKB=n=>n>=1048576?`${(n/1048576).toFixed(1)} MB`:`${Math.round(n/1024)} KB`;
+/** Keep save.json small: when it passes the setting, journal entries and day reports older than keepDays move to archive/journal-YYYY-MM.json in the data repo. */
+async function archiveOld(force){const sv=cfg().save;if(!S||!GH.ready())return 0;const size=JSON.stringify(S).length;if(!force&&size<sv.archiveKB*1024)return 0;
+  const cut=addDays(S.date,-sv.keepDays),byM={};
+  for(const e of S.journal)if(e.d<cut)(byM[e.d.slice(0,7)]||(byM[e.d.slice(0,7)]={journal:[],dayReports:{}})).journal.push(e);
+  for(const [d,r] of Object.entries(S.dayReports||{}))if(d<cut)(byM[d.slice(0,7)]||(byM[d.slice(0,7)]={journal:[],dayReports:{}})).dayReports[d]=r;
+  const months=Object.keys(byM);if(!months.length)return 0;
+  for(const m of months){const path=`archive/journal-${m}.json`,old=await GH.get(path),cur=old?.data||{journal:[],dayReports:{}},seen=new Set(cur.journal.map(e=>e.d+"|"+e.t+"|"+e.text));
+    for(const e of byM[m].journal)if(!seen.has(e.d+"|"+e.t+"|"+e.text))cur.journal.push(e);Object.assign(cur.dayReports,byM[m].dayReports);
+    await GH.put(path,cur,old?.sha,`Archive journal ${m}`)}
+  const n=S.journal.filter(e=>e.d<cut).length;S.journal=S.journal.filter(e=>e.d>=cut);for(const d of Object.keys(S.dayReports||{}))if(d<cut)delete S.dayReports[d];
+  S.meta.archivedTo=cut;log(`Archived ${plural(n,"journal entry","journal entries")} and day reports before ${fmtShort(cut)} to archive/ in the data repo (save was ${fmtKB(size)}, now ${fmtKB(JSON.stringify(S).length)}).`,"System");saveLocal(false);return n}
 const GH={
   cfg(){return lsGet(LS.gh,null)},
   ready(){const c=this.cfg();return !!(c&&c.owner&&c.repo&&c.token)},
@@ -1057,9 +1071,11 @@ const GH={
   },
   async put(path,data,sha,message){
     const c=this.cfg();
-    const body={message,content:b64enc(JSON.stringify(data,null,1)),branch:c.branch||"main"};if(sha)body.sha=sha;
-    const r=await fetch(this.url(path,false),{method:"PUT",headers:{...this.headers(),"Content-Type":"application/json"},body:JSON.stringify(body)});
-    if(!r.ok){const e=new Error(`GitHub ${r.status} saving ${path}`);e.status=r.status;throw e}
+    const text=path==="save.json"?JSON.stringify(data):JSON.stringify(data,null,1);
+    const body={message,content:b64enc(text),branch:c.branch||"main"};if(sha)body.sha=sha;
+    let r;for(let a=0;a<3;a++){r=await fetch(this.url(path,false),{method:"PUT",headers:{...this.headers(),"Content-Type":"application/json"},body:JSON.stringify(body)});
+      if(r.status<500)break;await new Promise(z=>setTimeout(z,[1500,4000][a]||0))}
+    if(!r.ok){const detail=(await r.text().catch(()=>"")).slice(0,120);const e=new Error(`GitHub ${r.status} saving ${path} (${fmtKB(text.length)})${detail?`: ${detail}`:""}`);e.status=r.status;throw e}
     return (await r.json()).content.sha;
   },
   async loadDBs(){const [pd,cd,ld,id,nd,xd,td,kd]=await Promise.all([this.get("planes.json"),this.get("cards.json"),this.get("locations.json"),this.get("items.json"),this.get("codenames.json"),this.get("currencies.json"),this.get("targets.json"),this.get("codex.json")]);const db=lsGet(LS.db,{})||{};
@@ -1087,6 +1103,7 @@ const GH={
   },
   async _push(){
     syncState="busy";syncMsg="Saving to GitHub…";renderStatus();
+    try{await archiveOld()}catch(e){console.error(e)}
     const msg=`${S.date} ${fmtTime(S.time)}`;
     try{
       let sha=lsGet(LS.sha,null);
@@ -1099,7 +1116,7 @@ const GH={
         }else throw e;
       }
       lsSet(LS.sha,sha);lsSet(LS.dirty,false);lsSet(LS.synced,S.meta.savedAt);
-      syncState="ok";syncMsg="Saved to GitHub "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+      syncState="ok";syncMsg="Saved to GitHub "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+` · ${fmtKB(JSON.stringify(S).length)}`;
     }catch(e){syncState="err";syncMsg=e.message;console.error(e)}
     renderStatus();
   },
@@ -3837,7 +3854,10 @@ const VIEWS={codex:codexView,netrun:netrunView,
    <div class="panel"><h3>Dev tools <span class="meta">for testing</span></h3>
     ${buildsOf().length?`<table>${buildsOf().map((b,i)=>`<tr><td>${esc(CARBY[b.carId].name)}</td><td class="small muted">done ${fmtShort(b.done)}</td><td><button class="btn small ghost" data-act="devBuildNow" data-i="${i}">Build now</button></td></tr>`).join("")}</table>
      ${buildsOf().length>1?`<button class="btn small ghost" data-act="devBuildNow" data-i="all" style="margin-top:6px">Build all now (${buildsOf().length})</button>`:""}`:`<p class="empty">Nothing being built.</p>`}
-    <p class="tiny muted">Finishes a car being built or upgraded right away, at no extra cost. For testing; it's logged in the Journal.</p></div>
+    <p class="tiny muted">Finishes a car being built or upgraded right away, at no extra cost. For testing; it's logged in the Journal.</p>
+    <p class="small" style="margin-top:8px">Save size: <b>${fmtKB(JSON.stringify(S).length)}</b> · ${plural(S.journal.length,"journal entry","journal entries")}${S.meta.archivedTo?` · archived before ${fmtShort(S.meta.archivedTo)}`:""}</p>
+    <button class="btn small ghost" data-act="archiveNow" ${GH.ready()?"":"disabled title=\"Needs GitHub sync\""}>Archive old journal now</button>
+    <p class="tiny muted">Journal entries and day reports older than ${cfg().save.keepDays} days move to archive/ in the data repo. It also happens on its own when the save passes ${cfg().save.archiveKB} KB.</p></div>
    <div class="panel"><h3>Lockpicking</h3>
     <label class="f">Minigame</label><select data-lockset="mode"><option value="breach" ${lockMode()==="breach"?"selected":""}>Breach Protocol (code matrix)</option><option value="classic" ${lockMode()==="classic"?"selected":""}>Classic picks (sweet spot)</option></select>
     <label class="f" style="margin-top:8px">Breach look</label><select data-lockset="look"><option value="2077" ${breachLook()==="2077"?"selected":""}>2077 (yellow-green and cyan on black)</option><option value="seb" ${breachLook()==="seb"?"selected":""}>Seb's colors (gold and ivory on onyx)</option></select>
@@ -3969,6 +3989,7 @@ document.addEventListener("click",async ev=>{
     case "gDeliver":deliverGarageComm(a.dataset.id);break;
     case "ivIssue":issueCertificates();break;
     case "devBuildNow":devBuildNow(a.dataset.i);break;
+    case "archiveNow":archiveOld(true).then(n=>{toast(n?`Archived ${n} journal entries`:"Nothing old enough to archive");render()}).catch(e=>toast(e.message));break;
     case "ivAccept":acceptInvestor(a.dataset.id);break;
     case "ivDecline":declineInvestor(a.dataset.id);break;
     case "packHeist":act(cfg().jobs.packMin,()=>{});log("Packed the heist bags.","Jobs");commit();render();toast("Bags packed");break;
